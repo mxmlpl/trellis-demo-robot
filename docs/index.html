@@ -1,0 +1,1498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-3H+C9/vvOFbPentriX+tlbKV9rELqr2wWli0Q1DoDz0='; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Trellis: no gaps, no drift</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #f6f6f4;
+  --surface: #ffffff;
+  --line: #dcdcd8;
+  --ink: #191919;
+  --muted: #5f5f5f;
+  --link: #1757ac;
+  --mark: #d5e6fb;
+  --good: #0aac23;
+  --warning: #fbb315;
+  --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #121212;
+    --surface: #191919;
+    --line: #363636;
+    --ink: #efefef;
+    --muted: #a6a6a6;
+    --link: #84b9f3;
+    --mark: #21405f;
+  }
+}
+* { box-sizing: border-box; }
+html { scroll-padding-top: 5rem; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+header, main, nav > div { max-width: 72rem; margin: 0 auto; padding: 0 1rem; }
+header { padding-top: 2rem; }
+h1 { margin: 0; font-size: 1rem; font-weight: 600; color: var(--muted); }
+h2 { margin: 0; font-size: 1.35rem; }
+h3 { margin: 0; font-size: 1rem; }
+p { margin: 0; }
+a { color: var(--link); text-underline-offset: 0.15em; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+code, .id { font-family: ui-monospace, monospace; font-size: 0.875rem; }
+.muted { color: var(--muted); }
+.result { font-size: clamp(1.75rem, 5vw, 2.75rem); font-weight: 650; line-height: 1.2; }
+.icon { font-weight: 700; }
+.good .icon { color: var(--good); }
+.critical .icon { color: var(--critical); }
+.warning .icon { color: var(--ink); background: var(--warning); border-radius: 50%; }
+.warning .icon { display: inline-block; width: 1.25em; line-height: 1.25; text-align: center; }
+@media (prefers-color-scheme: dark) { .warning .icon { color: #191919; } }
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  margin: 1.5rem 0;
+  padding: 0;
+  list-style: none;
+  border-block: 1px solid var(--line);
+}
+.tiles li { padding: 1rem 1rem 1rem 0; }
+.tiles strong { display: block; font-size: 1.75rem; font-weight: 600; line-height: 1.3; }
+
+nav { position: sticky; top: 0; z-index: 1; background: var(--page); border-bottom: 1px solid var(--line); }
+nav > div { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; align-items: center; padding-block: 0.6rem; }
+nav form { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; margin-left: auto; }
+nav form[hidden] { display: none; }
+input[type="search"] {
+  width: 15rem;
+  max-width: 100%;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--muted);
+  border-radius: 4px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+label { display: inline-flex; gap: 0.4rem; align-items: center; }
+
+section { margin: 2.5rem 0; }
+.list { margin: 1rem 0 0; padding: 0; list-style: none; background: var(--surface); border: 1px solid var(--line); }
+/* Browsers number list items again whenever one is hidden, which takes seconds for thousands. */
+.list > li { display: block; padding: 0.9rem 1rem; }
+/* There can be thousands of requirements. Other entries differ too much in height for this. */
+#requirements .list > li { content-visibility: auto; contain-intrinsic-size: auto 8rem; }
+.list > li + li { border-top: 1px solid var(--line); }
+.list > li[hidden] { display: none; }
+.list > li:target { box-shadow: inset 3px 0 var(--link); }
+.row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.5rem 2rem; }
+.text { white-space: pre-line; }
+dl { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.15rem 0.75rem; margin: 0; font-size: 0.925rem; }
+dt { color: var(--muted); }
+dd { margin: 0; }
+dd ul, details ul { margin: 0; padding: 0; list-style: none; }
+.inline > li { display: inline; }
+.inline > li + li::before { content: ", "; }
+.board { display: grid; grid-template-columns: minmax(0, 1fr); margin: 1rem 0; background: var(--surface); border: 1px solid var(--line); }
+.board.on { grid-template-columns: minmax(0, 1fr) 21rem; }
+.tools { grid-column: 1 / -1; display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem 1rem; border-bottom: 1px solid var(--line); }
+.tools[hidden] { display: none; }
+.tools label { flex: 1; min-width: 0; white-space: nowrap; }
+.tools select { min-width: 0; }
+.tools button { flex: none; }
+.tools [data-zoom="-1"] { margin-left: auto; }
+.tools label ~ [data-zoom] { margin-left: 0; }
+button, select { max-width: 100%; padding: 0.3rem 0.6rem; border: 1px solid var(--muted); border-radius: 4px; background: var(--surface); color: inherit; font: inherit; }
+button { min-width: 2.2rem; cursor: pointer; }
+.stage, .picture, .canvas { overflow: auto; }
+.stage { padding: 0.5rem; max-height: 75vh; }
+.panel { padding: 0.9rem 1rem; max-height: 75vh; overflow: auto; border-left: 1px solid var(--line); font-size: 0.925rem; }
+.panel h4 { margin: 0.9rem 0 0.1rem; font-size: inherit; font-weight: 400; color: var(--muted); }
+.panel ul { margin: 0; padding: 0; list-style: none; }
+.panel button { margin-top: 0.5rem; }
+.panel li + li { margin-top: 0.3rem; }
+svg { display: block; flex: none; }
+svg text { fill: var(--ink); font: 14px system-ui, sans-serif; text-anchor: middle; white-space: pre; }
+.box rect { fill: var(--page); stroke: var(--muted); }
+.arrow path { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.arrow text { font-size: 12px; fill: var(--muted); paint-order: stroke; stroke: var(--surface); stroke-width: 6px; }
+.arrow .head { fill: var(--muted); stroke: none; }
+.arrow .area { stroke: transparent; stroke-width: 14; }
+.drift path:nth-of-type(2) { stroke: var(--critical); stroke-dasharray: 5 4; }
+.drift .head { fill: var(--critical); }
+.drift text { fill: var(--ink); }
+.unclear rect { stroke-dasharray: 5 4; }
+.parent rect { stroke-width: 2.5; }
+.drifting rect { stroke: var(--critical); }
+.on .arrow { cursor: pointer; }
+.box:hover rect, .box:focus-visible rect { stroke: var(--link); stroke-width: 2; }
+.arrow:focus-visible, .box:focus-visible { outline: none; }
+.on .arrow:hover path:nth-of-type(2), .arrow:focus-visible path:nth-of-type(2) { stroke-width: 3; }
+.on .arrow:focus-visible .area { stroke: var(--link); stroke-opacity: 0.35; }
+.box.selected rect { stroke: var(--link); stroke-width: 3; }
+.arrow.selected path:nth-of-type(2) { stroke: var(--link); stroke-width: 3; }
+.arrow.selected .head { fill: var(--link); }
+.canvas { padding: 0.5rem; max-height: 75vh; }
+.canvas svg { margin: auto; }
+#whole { width: min(100vw - 3rem, 110rem); margin-inline: calc(50% - min(50vw - 1.5rem, 55rem)); }
+.on .canvas { cursor: grab; touch-action: pan-x pan-y; }
+.canvas.dragged { cursor: grabbing; user-select: none; }
+#whole:fullscreen { width: auto; }
+.board:fullscreen { grid-template-rows: auto minmax(0, 1fr) auto; margin: 0; }
+.board:fullscreen .canvas, .board:fullscreen .panel { height: auto !important; max-height: none; }
+.legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0; padding: 0.5rem 1rem; list-style: none; border-top: 1px solid var(--line); font-size: 0.875rem; }
+.legend li { display: flex; gap: 0.5rem; align-items: center; }
+/* Frame, block, and the colour of borders and arrows. None is red, which means drift. */
+.t0 { --back: #e3f1ee; --fill: #f6fcfa; --edge: #1f7f72; }
+.t1 { --back: #fcefd9; --fill: #fffaf0; --edge: #a4660c; }
+.t2 { --back: #e4ebfa; --fill: #f7f9fe; --edge: #3d62b8; }
+.t3 { --back: #ecf2d9; --fill: #fafcf1; --edge: #61781b; }
+.t4 { --back: #efe6f8; --fill: #fbf8fe; --edge: #7d51ad; }
+.t5 { --back: #dff0f8; --fill: #f5fbfe; --edge: #1c7496; }
+.s0 { --from: #1f7f72; }
+.s1 { --from: #a4660c; }
+.s2 { --from: #3d62b8; }
+.s3 { --from: #61781b; }
+.s4 { --from: #7d51ad; }
+.s5 { --from: #1c7496; }
+@media (prefers-color-scheme: dark) {
+  .t0 { --back: #14292a; --fill: #1b3737; --edge: #55b5a6; }
+  .t1 { --back: #2e2413; --fill: #40321a; --edge: #d79c45; }
+  .t2 { --back: #1a2338; --fill: #24304d; --edge: #86a5ee; }
+  .t3 { --back: #232b14; --fill: #313c1b; --edge: #a3bd57; }
+  .t4 { --back: #291f36; --fill: #392b4b; --edge: #bd94e6; }
+  .t5 { --back: #132934; --fill: #1a3947; --edge: #5cb3d6; }
+  .s0 { --from: #55b5a6; }
+  .s1 { --from: #d79c45; }
+  .s2 { --from: #86a5ee; }
+  .s3 { --from: #a3bd57; }
+  .s4 { --from: #bd94e6; }
+  .s5 { --from: #5cb3d6; }
+}
+.canvas { background: var(--surface) radial-gradient(var(--line) 1px, transparent 1px) 0 0 / 18px 18px; }
+.canvas .box text { text-anchor: start; font-weight: 600; }
+.canvas .box .place, .canvas .frame text, .canvas .arrow text { font: 11px ui-monospace, monospace; }
+.canvas .under { fill: var(--back, var(--surface)); }
+.canvas .box .place { fill: var(--muted); }
+.canvas .box rect { fill: var(--fill); stroke: var(--edge); }
+.canvas .box .bar { fill: var(--edge); stroke: none; }
+.canvas .frame rect { fill: var(--back); stroke-opacity: 0.45; }
+.canvas .frame text { fill: var(--edge); font-weight: 600; letter-spacing: 1.2px; text-transform: uppercase; }
+.canvas .unclear rect { fill: var(--surface); stroke: var(--critical); }
+.canvas .unclear text { text-anchor: middle; font-weight: 400; }
+.canvas .arrow path:nth-of-type(2) { stroke: var(--from); }
+.canvas .arrow .head { fill: var(--from); }
+.canvas .arrow text { fill: var(--ink); stroke: var(--back, var(--surface)); }
+.canvas .unused path:nth-of-type(2) { stroke: var(--muted); }
+.canvas .unused .head { fill: var(--muted); }
+.canvas .drift path:nth-of-type(2) { stroke: var(--critical); }
+.canvas .drift .head { fill: var(--critical); }
+.canvas .arrow.selected path:nth-of-type(2) { stroke-width: 5; }
+.canvas .box:hover rect:first-of-type, .canvas .box:focus-visible rect:first-of-type { stroke-width: 2.5; stroke-opacity: 1; }
+.canvas .selected rect:first-of-type { stroke: var(--link); stroke-width: 3.5; stroke-opacity: 1; }
+.unused path:nth-of-type(2) { stroke-dasharray: 2 4; }
+.many path:nth-of-type(2) { stroke-width: 2.5; }
+.most path:nth-of-type(2) { stroke-width: 4; }
+.focus .box:not(.lit) > *, .focus .arrow:not(.lit) { opacity: 0.2; }
+.focus .frame:not(.lit) > * { opacity: 0.5; }
+.canvas .found rect:first-of-type { stroke: var(--link); stroke-width: 3; fill: var(--mark); }
+details { margin-top: 0.4rem; }
+summary { cursor: pointer; }
+details ul, details dl { margin: 0.25rem 0 0.5rem 1.1rem; }
+footer { max-width: 72rem; margin: 0 auto; padding: 0 1rem 3rem; }
+
+@media (max-width: 45rem) {
+  html { scroll-padding-top: 1rem; }
+  nav { position: static; }
+  .row, .board.on { grid-template-columns: minmax(0, 1fr); }
+  .panel { max-height: none; border-left: 0; border-top: 1px solid var(--line); }
+  dl { grid-template-columns: 6rem minmax(0, 1fr); }
+  nav form { margin-left: 0; width: 100%; }
+  input[type="search"] { width: 100%; }
+}
+@media print {
+  nav, .tools, .panel { display: none; }
+  .on .canvas { height: auto !important; max-height: none; overflow: visible; }
+  .board.on { grid-template-columns: minmax(0, 1fr); }
+  .stage, .picture { max-height: none; overflow: visible; }
+  svg { max-width: 100%; height: auto; }
+  #requirements .list > li { content-visibility: visible; }
+}
+</style>
+</head>
+<body>
+<header>
+<h1>Trellis check</h1>
+<p class="result"><span class="good"><span class="icon" aria-hidden="true">✓</span></span> Passed: no gaps, no drift</p>
+<p class="muted">Source: https://github.com/mxmlpl/trellis-demo-robot/blob/main</p>
+<ul class="tiles">
+<li>Requirements covered <strong>18 of 18</strong> <span class="muted">18 with architecture, 18 with a passing test</span></li>
+<li>Elements with code <strong>20 of 20</strong> <span class="muted">32 C or C++ files read, 10 left out</span></li>
+<li>Drift <strong>0</strong> <span class="muted">0 undeclared calls</span></li>
+<li>Warnings <strong>0</strong> <span class="muted">places to check by hand</span></li>
+</ul>
+</header>
+<nav aria-label="Sections"><div>
+<a href="#overview">Overview</a>
+<a href="#requirements">Requirements</a>
+<a href="#architecture">Architecture</a>
+<a href="#connections">Connections</a>
+<a href="#drift">Drift</a>
+<a href="#warnings">Warnings</a>
+<form hidden>
+<span id="found" class="muted" role="status"></span>
+<input type="search" aria-label="Search" placeholder="Search" autocomplete="off">
+<label><input type="checkbox" autocomplete="off"> Only problems</label>
+</form>
+</div></nav>
+<main>
+<section id="overview" aria-labelledby="overview-title">
+<h2 id="overview-title">Whole architecture</h2>
+<p class="muted">Every element, and the calls that Trellis found between them. Everything between two frames shares one arrow.</p>
+<div id="whole" class="board">
+<div class="tools" hidden>
+<button type="button" data-fit>Fit to page</button>
+<button type="button" data-full hidden>Full screen</button>
+<button type="button" data-zoom="-1" aria-label="Zoom out">−</button>
+<button type="button" data-zoom="1" aria-label="Zoom in">+</button>
+</div>
+<div class="canvas"><svg role="group" aria-label="The whole architecture" width="782" height="1631" viewBox="0 0 782 1631">
+<g class="arrow s0" data-connections="c-ARCH-scheduler+ARCH-remote-commands c-ARCH-scheduler+ARCH-telemetry" data-from="a-ARCH-application" data-to="a-ARCH-communication"><title>Application uses Communication: 4 calls</title><path class="area" d="M408.4 406L408.4 425Q408.4 431 402.4 431L381 431Q375 431 375 437L375 484Q375 490 381 490L393.3 490Q399.3 490 399.3 496L399.3 515"/><path d="M408.4 406L408.4 425Q408.4 431 402.4 431L381 431Q375 431 375 437L375 484Q375 490 381 490L393.3 490Q399.3 490 399.3 496L399.3 515"/><path class="head" d="M399.3 515l-4.5 -8h9z"/><rect class="under" x="347.2" y="456" width="55.6" height="18" rx="2"/><text x="375" y="469">4 calls</text></g>
+<g class="arrow s0" data-connections="c-ARCH-mission+ARCH-battery c-ARCH-navigation+ARCH-odometry c-ARCH-scheduler+ARCH-board" data-from="a-ARCH-application" data-to="a-ARCH-drivers"><title>Application uses Drivers: 3 calls</title><path class="area" d="M394.4 406L394.4 416Q394.4 422 388.4 422L268.8 422Q262.8 422 262.8 428L262.8 484Q262.8 490 256.8 490L217.9 490Q211.9 490 211.9 496L211.9 771Q211.9 777 217.9 777L226.4 777Q232.4 777 232.4 783L232.4 830Q232.4 836 238.4 836L246.8 836Q252.8 836 252.8 842L252.8 1269Q252.8 1275 258.8 1275L270 1275Q276 1275 276 1281L276 1337Q276 1343 282 1343L325.7 1343Q331.7 1343 331.7 1349L331.7 1368"/><path d="M394.4 406L394.4 416Q394.4 422 388.4 422L268.8 422Q262.8 422 262.8 428L262.8 484Q262.8 490 256.8 490L217.9 490Q211.9 490 211.9 496L211.9 771Q211.9 777 217.9 777L226.4 777Q232.4 777 232.4 783L232.4 830Q232.4 836 238.4 836L246.8 836Q252.8 836 252.8 842L252.8 1269Q252.8 1275 258.8 1275L270 1275Q276 1275 276 1281L276 1337Q276 1343 282 1343L325.7 1343Q331.7 1343 331.7 1349L331.7 1368"/><path class="head" d="M331.7 1368l-4.5 -8h9z"/><rect class="under" x="204.6" y="802" width="55.6" height="18" rx="2"/><text x="232.4" y="815">3 calls</text></g>
+<g class="arrow many s0" data-connections="c-ARCH-mission+ARCH-safe-state c-ARCH-navigation+ARCH-drive-gate c-ARCH-navigation+ARCH-health-monitor c-ARCH-scheduler+ARCH-drive-gate c-ARCH-scheduler+ARCH-health-monitor c-ARCH-scheduler+ARCH-obstacle-monitor c-ARCH-scheduler+ARCH-safe-state" data-from="a-ARCH-application" data-to="a-ARCH-safety"><title>Application uses Safety: 12 calls</title><path class="area" d="M436.4 406L436.4 416Q436.4 422 442.4 422L571 422Q577 422 577 428L577 484Q577 490 583 490L624.9 490Q630.9 490 630.9 496L630.9 771Q630.9 777 624.9 777L618.5 777Q612.5 777 612.5 783L612.5 830Q612.5 836 606.5 836L570.3 836Q564.3 836 564.3 842L564.3 861"/><path d="M436.4 406L436.4 416Q436.4 422 442.4 422L571 422Q577 422 577 428L577 484Q577 490 583 490L624.9 490Q630.9 490 630.9 496L630.9 771Q630.9 777 624.9 777L618.5 777Q612.5 777 612.5 783L612.5 830Q612.5 836 606.5 836L570.3 836Q564.3 836 564.3 842L564.3 861"/><path class="head" d="M564.3 861l-4.5 -8h9z"/><rect class="under" x="599.7" y="629" width="62.4" height="18" rx="2"/><text x="630.9" y="642">12 calls</text></g>
+<g class="arrow s1" data-connections="c-ARCH-remote-commands+ARCH-mission c-ARCH-telemetry+ARCH-mission" data-from="a-ARCH-communication" data-to="a-ARCH-application"><title>Communication uses Application: 5 calls</title><path class="area" d="M413.3 515L413.3 496Q413.3 490 419.3 490L440.6 490Q446.6 490 446.6 484L446.6 437Q446.6 431 440.6 431L428.4 431Q422.4 431 422.4 425L422.4 406"/><path d="M413.3 515L413.3 496Q413.3 490 419.3 490L440.6 490Q446.6 490 446.6 484L446.6 437Q446.6 431 440.6 431L428.4 431Q422.4 431 422.4 425L422.4 406"/><path class="head" d="M422.4 406l-4.5 8h9z"/><rect class="under" x="418.8" y="456" width="55.6" height="18" rx="2"/><text x="446.6" y="469">5 calls</text></g>
+<g class="arrow s1" data-connections="c-ARCH-remote-commands+ARCH-board c-ARCH-telemetry+ARCH-battery c-ARCH-telemetry+ARCH-board c-ARCH-telemetry+ARCH-odometry" data-from="a-ARCH-communication" data-to="a-ARCH-drivers"><title>Communication uses Drivers: 4 calls</title><path class="area" d="M399.3 761L399.3 771Q399.3 777 393.3 777L330.8 777Q324.8 777 324.8 783L324.8 830Q324.8 836 318.8 836L303.6 836Q297.6 836 297.6 842L297.6 1269Q297.6 1275 303.6 1275L303.6 1275Q309.6 1275 309.6 1281L309.6 1328Q309.6 1334 315.6 1334L339.7 1334Q345.7 1334 345.7 1340L345.7 1368"/><path d="M399.3 761L399.3 771Q399.3 777 393.3 777L330.8 777Q324.8 777 324.8 783L324.8 830Q324.8 836 318.8 836L303.6 836Q297.6 836 297.6 842L297.6 1269Q297.6 1275 303.6 1275L303.6 1275Q309.6 1275 309.6 1281L309.6 1328Q309.6 1334 315.6 1334L339.7 1334Q345.7 1334 345.7 1340L345.7 1368"/><path class="head" d="M345.7 1368l-4.5 -8h9z"/><rect class="under" x="269.8" y="1051" width="55.6" height="18" rx="2"/><text x="297.6" y="1064">4 calls</text></g>
+<g class="arrow s1" data-connections="c-ARCH-remote-commands+ARCH-safe-state c-ARCH-telemetry+ARCH-safe-state" data-from="a-ARCH-communication" data-to="a-ARCH-safety"><title>Communication uses Safety: 4 calls</title><path class="area" d="M413.3 761L413.3 771Q413.3 777 419.3 777L475.8 777Q481.8 777 481.8 783L481.8 830Q481.8 836 487.8 836L544.3 836Q550.3 836 550.3 842L550.3 861"/><path d="M413.3 761L413.3 771Q413.3 777 419.3 777L475.8 777Q481.8 777 481.8 783L481.8 830Q481.8 836 487.8 836L544.3 836Q550.3 836 550.3 842L550.3 861"/><path class="head" d="M550.3 861l-4.5 -8h9z"/><rect class="under" x="454" y="802" width="55.6" height="18" rx="2"/><text x="481.8" y="815">4 calls</text></g>
+<g class="arrow s3" data-connections="c-ARCH-drive-gate+ARCH-motor-driver c-ARCH-health-monitor+ARCH-battery c-ARCH-obstacle-monitor+ARCH-bumper c-ARCH-obstacle-monitor+ARCH-range-sensor" data-from="a-ARCH-safety" data-to="a-ARCH-drivers"><title>Safety uses Drivers: 5 calls</title><path class="area" d="M557.3 1259L557.3 1269Q557.3 1275 551.3 1275L457.5 1275Q451.5 1275 451.5 1281L451.5 1328Q451.5 1334 445.5 1334L365.7 1334Q359.7 1334 359.7 1340L359.7 1368"/><path d="M557.3 1259L557.3 1269Q557.3 1275 551.3 1275L457.5 1275Q451.5 1275 451.5 1281L451.5 1328Q451.5 1334 445.5 1334L365.7 1334Q359.7 1334 359.7 1340L359.7 1368"/><path class="head" d="M359.7 1368l-4.5 -8h9z"/><rect class="under" x="423.7" y="1300" width="55.6" height="18" rx="2"/><text x="451.5" y="1313">5 calls</text></g>
+<a class="box frame t0" href="#a-ARCH-application"><title>Application</title><rect x="261.4" y="8" width="308" height="398" rx="6"/><text x="273.4" y="29">Application</text></a>
+<a class="box frame t1" href="#a-ARCH-communication"><title>Communication</title><rect x="228.9" y="515" width="354.8" height="246" rx="6"/><text x="240.9" y="536">Communication</text></a>
+<a class="box frame t2" href="#a-ARCH-drivers"><title>Drivers</title><rect x="8" y="1368" width="675.4" height="255" rx="6"/><text x="20" y="1389">Drivers</text></a>
+<a class="box frame t3" href="#a-ARCH-safety"><title>Safety</title><rect x="341.4" y="861" width="431.7" height="398" rx="6"/><text x="353.4" y="882">Safety</text></a>
+<g class="arrow t3 s3" data-connections="c-ARCH-drive-gate+ARCH-safe-state" data-from="a-ARCH-drive-gate" data-to="a-ARCH-safe-state" data-names="SafeState"><title>Drive Gate uses Safe State: SafeState, 1 call</title><path class="area" d="M404.4 1099L404.4 1109Q404.4 1115 410.4 1115L458.5 1115Q464.5 1115 464.5 1121L464.5 1168Q464.5 1174 470.5 1174L524.4 1174Q530.4 1174 530.4 1180L530.4 1199"/><path d="M404.4 1099L404.4 1109Q404.4 1115 410.4 1115L458.5 1115Q464.5 1115 464.5 1121L464.5 1168Q464.5 1174 470.5 1174L524.4 1174Q530.4 1174 530.4 1180L530.4 1199"/><path class="head" d="M530.4 1199l-4.5 -8h9z"/><rect class="under" x="402.7" y="1140" width="123.6" height="18" rx="2"/><text x="464.5" y="1153">SafeState, 1 call</text></g>
+<g class="arrow t3 s3" data-connections="c-ARCH-health-monitor+ARCH-safe-state" data-from="a-ARCH-health-monitor" data-to="a-ARCH-safe-state" data-names="SafeState"><title>Health Monitor uses Safe State: SafeState, 2 calls</title><path class="area" d="M693.5 1099L693.5 1109Q693.5 1115 687.5 1115L631.5 1115Q625.5 1115 625.5 1121L625.5 1168Q625.5 1174 619.5 1174L564.4 1174Q558.4 1174 558.4 1180L558.4 1199"/><path d="M693.5 1099L693.5 1109Q693.5 1115 687.5 1115L631.5 1115Q625.5 1115 625.5 1121L625.5 1168Q625.5 1174 619.5 1174L564.4 1174Q558.4 1174 558.4 1180L558.4 1199"/><path class="head" d="M558.4 1199l-4.5 -8h9z"/><rect class="under" x="560.3" y="1140" width="130.4" height="18" rx="2"/><text x="625.5" y="1153">SafeState, 2 calls</text></g>
+<g class="arrow t3 s3" data-connections="c-ARCH-obstacle-monitor+ARCH-drive-gate" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-drive-gate" data-names="DriveRequest"><title>Obstacle Monitor uses Drive Gate: DriveRequest, 3 calls</title><path class="area" d="M476.5 947L476.5 957Q476.5 963 470.5 963L443.3 963Q437.3 963 437.3 969L437.3 1016Q437.3 1022 431.3 1022L410.4 1022Q404.4 1022 404.4 1028L404.4 1047"/><path d="M476.5 947L476.5 957Q476.5 963 470.5 963L443.3 963Q437.3 963 437.3 969L437.3 1016Q437.3 1022 431.3 1022L410.4 1022Q404.4 1022 404.4 1028L404.4 1047"/><path class="head" d="M404.4 1047l-4.5 -8h9z"/><rect class="under" x="361.9" y="988" width="150.8" height="18" rx="2"/><text x="437.3" y="1001">DriveRequest, 3 calls</text></g>
+<g class="arrow t3 s3" data-connections="c-ARCH-obstacle-monitor+ARCH-safe-state" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-safe-state" data-names="SafeState"><title>Obstacle Monitor uses Safe State: SafeState, 2 calls</title><path class="area" d="M490.5 947L490.5 957Q490.5 963 496.5 963L523.7 963Q529.7 963 529.7 969L529.7 1016Q529.7 1022 535.2 1022L535.2 1022Q540.7 1022 540.7 1028L540.7 1199"/><path d="M490.5 947L490.5 957Q490.5 963 496.5 963L523.7 963Q529.7 963 529.7 969L529.7 1016Q529.7 1022 535.2 1022L535.2 1022Q540.7 1022 540.7 1028L540.7 1199"/><path class="head" d="M540.7 1199l-4.5 -8h9z"/><rect class="under" x="475.5" y="1064" width="130.4" height="18" rx="2"/><text x="540.7" y="1077">SafeState, 2 calls</text></g>
+<a class="box t3" href="#a-ARCH-drive-gate"><title>Drive Gate</title><rect x="349.4" y="1047" width="110.1" height="52" rx="5"/><rect class="bar" x="349.4" y="1047" width="5" height="52" rx="2"/><text x="366.4" y="1069">Drive Gate</text><text class="place" x="366.4" y="1086">src/safety/</text></a>
+<a class="box t3" href="#a-ARCH-health-monitor"><title>Health Monitor</title><rect x="621.9" y="1047" width="143.3" height="52" rx="5"/><rect class="bar" x="621.9" y="1047" width="5" height="52" rx="2"/><text x="638.9" y="1069">Health Monitor</text><text class="place" x="638.9" y="1086">src/safety/</text></a>
+<a class="box t3" href="#a-ARCH-obstacle-monitor"><title>Obstacle Monitor</title><rect x="403.5" y="895" width="160.1" height="52" rx="5"/><rect class="bar" x="403.5" y="895" width="5" height="52" rx="2"/><text x="420.5" y="917">Obstacle Monitor</text><text class="place" x="420.5" y="934">src/safety/</text></a>
+<a class="box t3" href="#a-ARCH-safe-state"><title>Safe State</title><rect x="487.6" y="1199" width="113.7" height="52" rx="5"/><rect class="bar" x="487.6" y="1199" width="5" height="52" rx="2"/><text x="504.6" y="1221">Safe State</text><text class="place" x="504.6" y="1238">src/safety/</text></a>
+<g class="arrow t2 s2" data-connections="c-ARCH-battery+ARCH-board" data-from="a-ARCH-battery" data-to="a-ARCH-board" data-names="Board"><title>Battery uses Board: Board, 1 call</title><path class="area" d="M71.8 1454L71.8 1464Q71.8 1470 77.8 1470L103.3 1470Q109.3 1470 109.3 1476L109.3 1532Q109.3 1538 115.3 1538L304.1 1538Q310.1 1538 310.1 1544L310.1 1563"/><path d="M71.8 1454L71.8 1464Q71.8 1470 77.8 1470L103.3 1470Q109.3 1470 109.3 1476L109.3 1532Q109.3 1538 115.3 1538L304.1 1538Q310.1 1538 310.1 1544L310.1 1563"/><path class="head" d="M310.1 1563l-4.5 -8h9z"/><rect class="under" x="61.1" y="1495" width="96.4" height="18" rx="2"/><text x="109.3" y="1508">Board, 1 call</text></g>
+<g class="arrow t2 s2" data-connections="c-ARCH-bumper+ARCH-board" data-from="a-ARCH-bumper" data-to="a-ARCH-board" data-names="Board"><title>Bumper uses Board: Board, 1 call</title><path class="area" d="M199.4 1454L199.4 1464Q199.4 1470 205.4 1470L215.7 1470Q221.7 1470 221.7 1476L221.7 1523Q221.7 1529 227.7 1529L318.1 1529Q324.1 1529 324.1 1535L324.1 1563"/><path d="M199.4 1454L199.4 1464Q199.4 1470 205.4 1470L215.7 1470Q221.7 1470 221.7 1476L221.7 1523Q221.7 1529 227.7 1529L318.1 1529Q324.1 1529 324.1 1535L324.1 1563"/><path class="head" d="M324.1 1563l-4.5 -8h9z"/><rect class="under" x="173.5" y="1495" width="96.4" height="18" rx="2"/><text x="221.7" y="1508">Board, 1 call</text></g>
+<g class="arrow t2 s2" data-connections="c-ARCH-motor-driver+ARCH-board" data-from="a-ARCH-motor-driver" data-to="a-ARCH-board" data-names="Board"><title>Motor Driver uses Board: Board, 2 calls</title><path class="area" d="M336.3 1454L336.3 1563"/><path d="M336.3 1454L336.3 1563"/><path class="head" d="M336.3 1563l-4.5 -8h9z"/><rect class="under" x="285.9" y="1495" width="103.2" height="18" rx="2"/><text x="337.5" y="1508">Board, 2 calls</text></g>
+<g class="arrow t2 s2" data-connections="c-ARCH-odometry+ARCH-board" data-from="a-ARCH-odometry" data-to="a-ARCH-board" data-names="Board"><title>Odometry uses Board: Board, 1 call</title><path class="area" d="M473.1 1454L473.1 1464Q473.1 1470 467.1 1470L459.3 1470Q453.3 1470 453.3 1476L453.3 1523Q453.3 1529 447.3 1529L358.1 1529Q352.1 1529 352.1 1535L352.1 1563"/><path d="M473.1 1454L473.1 1464Q473.1 1470 467.1 1470L459.3 1470Q453.3 1470 453.3 1476L453.3 1523Q453.3 1529 447.3 1529L358.1 1529Q352.1 1529 352.1 1535L352.1 1563"/><path class="head" d="M352.1 1563l-4.5 -8h9z"/><rect class="under" x="405.1" y="1495" width="96.4" height="18" rx="2"/><text x="453.3" y="1508">Board, 1 call</text></g>
+<g class="arrow t2 s2" data-connections="c-ARCH-range-sensor+ARCH-board" data-from="a-ARCH-range-sensor" data-to="a-ARCH-board" data-names="Board"><title>Range Sensor uses Board: Board, 2 calls</title><path class="area" d="M610.2 1454L610.2 1464Q610.2 1470 604.2 1470L575.1 1470Q569.1 1470 569.1 1476L569.1 1532Q569.1 1538 563.1 1538L372.1 1538Q366.1 1538 366.1 1544L366.1 1563"/><path d="M610.2 1454L610.2 1464Q610.2 1470 604.2 1470L575.1 1470Q569.1 1470 569.1 1476L569.1 1532Q569.1 1538 563.1 1538L372.1 1538Q366.1 1538 366.1 1544L366.1 1563"/><path class="head" d="M366.1 1563l-4.5 -8h9z"/><rect class="under" x="517.5" y="1495" width="103.2" height="18" rx="2"/><text x="569.1" y="1508">Board, 2 calls</text></g>
+<a class="box t2" href="#a-ARCH-battery"><title>Battery</title><rect x="16" y="1402" width="111.6" height="52" rx="5"/><rect class="bar" x="16" y="1402" width="5" height="52" rx="2"/><text x="33" y="1424">Battery</text><text class="place" x="33" y="1441">src/drivers/</text></a>
+<a class="box t2" href="#a-ARCH-board"><title>Board</title><rect x="282.3" y="1563" width="111.6" height="52" rx="5"/><rect class="bar" x="282.3" y="1563" width="5" height="52" rx="2"/><text x="299.3" y="1585">Board</text><text class="place" x="299.3" y="1602">src/drivers/</text></a>
+<a class="box t2" href="#a-ARCH-bumper"><title>Bumper</title><rect x="143.6" y="1402" width="111.6" height="52" rx="5"/><rect class="bar" x="143.6" y="1402" width="5" height="52" rx="2"/><text x="160.6" y="1424">Bumper</text><text class="place" x="160.6" y="1441">src/drivers/</text></a>
+<a class="box t2" href="#a-ARCH-motor-driver"><title>Motor Driver</title><rect x="271.2" y="1402" width="130.1" height="52" rx="5"/><rect class="bar" x="271.2" y="1402" width="5" height="52" rx="2"/><text x="288.2" y="1424">Motor Driver</text><text class="place" x="288.2" y="1441">src/drivers/</text></a>
+<a class="box t2" href="#a-ARCH-odometry"><title>Odometry</title><rect x="417.3" y="1402" width="111.6" height="52" rx="5"/><rect class="bar" x="417.3" y="1402" width="5" height="52" rx="2"/><text x="434.3" y="1424">Odometry</text><text class="place" x="434.3" y="1441">src/drivers/</text></a>
+<a class="box t2" href="#a-ARCH-range-sensor"><title>Range Sensor</title><rect x="544.9" y="1402" width="130.5" height="52" rx="5"/><rect class="bar" x="544.9" y="1402" width="5" height="52" rx="2"/><text x="561.9" y="1424">Range Sensor</text><text class="place" x="561.9" y="1441">src/drivers/</text></a>
+<g class="arrow t1 s1" data-connections="c-ARCH-remote-commands+ARCH-protocol" data-from="a-ARCH-remote-commands" data-to="a-ARCH-protocol" data-names="Messages"><title>Remote Commands uses Protocol: Messages, 2 calls</title><path class="area" d="M322.1 601L322.1 611Q322.1 617 328.1 617L336.7 617Q342.7 617 342.7 623L342.7 670Q342.7 676 348.7 676L397.8 676Q403.8 676 403.8 682L403.8 701"/><path d="M322.1 601L322.1 611Q322.1 617 328.1 617L336.7 617Q342.7 617 342.7 623L342.7 670Q342.7 676 348.7 676L397.8 676Q403.8 676 403.8 682L403.8 701"/><path class="head" d="M403.8 701l-4.5 -8h9z"/><rect class="under" x="280.9" y="642" width="123.6" height="18" rx="2"/><text x="342.7" y="655">Messages, 2 calls</text></g>
+<g class="arrow t1 s1" data-connections="c-ARCH-telemetry+ARCH-protocol" data-from="a-ARCH-telemetry" data-to="a-ARCH-protocol" data-names="Messages"><title>Telemetry uses Protocol: Messages, 1 call</title><path class="area" d="M499.5 601L499.5 611Q499.5 617 493.5 617L484.9 617Q478.9 617 478.9 623L478.9 670Q478.9 676 472.9 676L423.8 676Q417.8 676 417.8 682L417.8 701"/><path d="M499.5 601L499.5 611Q499.5 617 493.5 617L484.9 617Q478.9 617 478.9 623L478.9 670Q478.9 676 472.9 676L423.8 676Q417.8 676 417.8 682L417.8 701"/><path class="head" d="M417.8 701l-4.5 -8h9z"/><rect class="under" x="420.5" y="642" width="116.8" height="18" rx="2"/><text x="478.9" y="655">Messages, 1 call</text></g>
+<a class="box t1" href="#a-ARCH-protocol"><title>Protocol</title><rect x="334.6" y="701" width="152.4" height="52" rx="5"/><rect class="bar" x="334.6" y="701" width="5" height="52" rx="2"/><text x="351.6" y="723">Protocol</text><text class="place" x="351.6" y="740">src/communication/</text></a>
+<a class="box t1" href="#a-ARCH-remote-commands"><title>Remote Commands</title><rect x="236.9" y="549" width="170.4" height="52" rx="5"/><rect class="bar" x="236.9" y="549" width="5" height="52" rx="2"/><text x="253.9" y="571">Remote Commands</text><text class="place" x="253.9" y="588">src/communication/</text></a>
+<a class="box t1" href="#a-ARCH-telemetry"><title>Telemetry</title><rect x="423.3" y="549" width="152.4" height="52" rx="5"/><rect class="bar" x="423.3" y="549" width="5" height="52" rx="2"/><text x="440.3" y="571">Telemetry</text><text class="place" x="440.3" y="588">src/communication/</text></a>
+<g class="arrow t0 s0" data-connections="c-ARCH-mission+ARCH-navigation" data-from="a-ARCH-mission" data-to="a-ARCH-navigation" data-names="Navigation"><title>Mission uses Navigation: Navigation, 4 calls</title><path class="area" d="M338.8 246L338.8 256Q338.8 262 344.8 262L379 262Q385 262 385 268L385 315Q385 321 391 321L418.2 321Q424.2 321 424.2 327L424.2 346"/><path d="M338.8 246L338.8 256Q338.8 262 344.8 262L379 262Q385 262 385 268L385 315Q385 321 391 321L418.2 321Q424.2 321 424.2 327L424.2 346"/><path class="head" d="M424.2 346l-4.5 -8h9z"/><rect class="under" x="316.4" y="287" width="137.2" height="18" rx="2"/><text x="385" y="300">Navigation, 4 calls</text></g>
+<g class="arrow t0 s0" data-connections="c-ARCH-scheduler+ARCH-mission" data-from="a-ARCH-scheduler" data-to="a-ARCH-mission" data-names="Mission"><title>Scheduler uses Mission: Mission, 2 calls</title><path class="area" d="M424.2 94L424.2 104Q424.2 110 418.2 110L391 110Q385 110 385 116L385 163Q385 169 379 169L344.8 169Q338.8 169 338.8 175L338.8 194"/><path d="M424.2 94L424.2 104Q424.2 110 418.2 110L391 110Q385 110 385 116L385 163Q385 169 379 169L344.8 169Q338.8 169 338.8 175L338.8 194"/><path class="head" d="M338.8 194l-4.5 -8h9z"/><rect class="under" x="326.6" y="135" width="116.8" height="18" rx="2"/><text x="385" y="148">Mission, 2 calls</text></g>
+<g class="arrow t0 s0" data-connections="c-ARCH-scheduler+ARCH-navigation" data-from="a-ARCH-scheduler" data-to="a-ARCH-navigation" data-names="Navigation"><title>Scheduler uses Navigation: Navigation, 2 calls</title><path class="area" d="M438.2 94L438.2 104Q438.2 110 444.2 110L471.4 110Q477.4 110 477.4 116L477.4 163Q477.4 169 483.4 169L486.8 169Q492.8 169 492.8 175L492.8 256Q492.8 262 486.8 262L483.4 262Q477.4 262 477.4 268L477.4 315Q477.4 321 471.4 321L444.2 321Q438.2 321 438.2 327L438.2 346"/><path d="M438.2 94L438.2 104Q438.2 110 444.2 110L471.4 110Q477.4 110 477.4 116L477.4 163Q477.4 169 483.4 169L486.8 169Q492.8 169 492.8 175L492.8 256Q492.8 262 486.8 262L483.4 262Q477.4 262 477.4 268L477.4 315Q477.4 321 471.4 321L444.2 321Q438.2 321 438.2 327L438.2 346"/><path class="head" d="M438.2 346l-4.5 -8h9z"/><rect class="under" x="424.2" y="211" width="137.2" height="18" rx="2"/><text x="492.8" y="224">Navigation, 2 calls</text></g>
+<a class="box t0" href="#a-ARCH-mission"><title>Mission</title><rect x="269.4" y="194" width="138.8" height="52" rx="5"/><rect class="bar" x="269.4" y="194" width="5" height="52" rx="2"/><text x="286.4" y="216">Mission</text><text class="place" x="286.4" y="233">src/application/</text></a>
+<a class="box t0" href="#a-ARCH-navigation"><title>Navigation</title><rect x="361.8" y="346" width="138.8" height="52" rx="5"/><rect class="bar" x="361.8" y="346" width="5" height="52" rx="2"/><text x="378.8" y="368">Navigation</text><text class="place" x="378.8" y="385">src/application/</text></a>
+<a class="box t0" href="#a-ARCH-scheduler"><title>Scheduler</title><rect x="361.8" y="42" width="138.8" height="52" rx="5"/><rect class="bar" x="361.8" y="42" width="5" height="52" rx="2"/><text x="378.8" y="64">Scheduler</text><text class="place" x="378.8" y="81">src/application/</text></a>
+</svg></div>
+<aside class="panel" aria-label="Details of the overview" hidden><div role="status"></div><div></div></aside>
+<ul class="legend">
+<li><svg aria-hidden="true" width="44" height="12"><g class="arrow"><path class="area"/><path d="M0 6H42"/><path class="head" d="M42 6l-9 -4v8z"/></g></svg> declared, and used by the code</li>
+<li><svg aria-hidden="true" width="44" height="12"><g class="arrow unused"><path class="area"/><path d="M0 6H42"/><path class="head" d="M42 6l-9 -4v8z"/></g></svg> declared, but no call found</li>
+<li><svg aria-hidden="true" width="44" height="12"><g class="arrow drift"><path class="area"/><path d="M0 6H42"/><path class="head" d="M42 6l-9 -4v8z"/></g></svg> used by the code, but not declared: drift</li>
+</ul>
+</div>
+</section>
+<section id="requirements" aria-labelledby="requirements-title">
+<h2 id="requirements-title">Requirements</h2>
+<p class="muted">A requirement is covered if an architecture element satisfies it, a test that verifies it has passed, and none has failed; anything else is a gap.</p>
+<ul class="list">
+<li id="r-SR-01"><div class="row"><div>
+<h3><span class="id">SR-01</span> deliver to a station</h3>
+<p class="text">The robot shall drive to the station named in a command and stop within 50 mm of it.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-mission">Mission</a></li><li><a href="#a-ARCH-motor-driver">Motor Driver</a></li><li><a href="#a-ARCH-navigation">Navigation</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_finishes_a_job_on_a_low_battery at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_battery.c#L28"><code>test/test_battery.c:28</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_delivers_to_every_station at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_driving.c#L11"><code>test/test_driving.c:11</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_refuses_an_unknown_station at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_driving.c#L25"><code>test/test_driving.c:25</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_goes_on_when_the_way_is_free at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L42"><code>test/test_safety.c:42</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-02"><div class="row"><div>
+<h3><span class="id">SR-02</span> limit the speed</h3>
+<p class="text">The robot shall never drive faster than 1200 mm/s.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_never_drives_too_fast at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_driving.c#L36"><code>test/test_driving.c:36</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-03"><div class="row"><div>
+<h3><span class="id">SR-03</span> accelerate gently</h3>
+<p class="text">The robot shall not speed up by more than 800 mm/s per second, so that the load stays in place.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_speeds_up_gently at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_driving.c#L46"><code>test/test_driving.c:46</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-04"><div class="row"><div>
+<h3><span class="id">SR-04</span> know the position</h3>
+<p class="text">The robot shall measure its position with an error below 1 % of the distance driven.</p>
+</div><dl>
+<dt>Level</dt><dd>component</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-odometry">Odometry</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_measures_the_position at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_driving.c#L58"><code>test/test_driving.c:58</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-05"><div class="row"><div>
+<h3><span class="id">SR-05</span> stop for obstacles</h3>
+<p class="text">The robot shall stop its motors within 200 ms of an obstacle coming closer than 500 mm.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li><li><a href="#a-ARCH-range-sensor">Range Sensor</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_never_reaches_the_obstacle at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L31"><code>test/test_safety.c:31</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_stops_in_time_for_an_obstacle at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L21"><code>test/test_safety.c:21</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-06"><div class="row"><div>
+<h3><span class="id">SR-06</span> slow down near obstacles</h3>
+<p class="text">The robot shall drive at most 300 mm/s while an obstacle is closer than 1500 mm.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_is_slow_near_an_obstacle at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L53"><code>test/test_safety.c:53</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-07"><div class="row"><div>
+<h3><span class="id">SR-07</span> safe state on contact</h3>
+<p class="text">The robot shall enter the safe state when its bumper is pressed.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-bumper">Bumper</a></li><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_contact_leads_to_the_safe_state at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L63"><code>test/test_safety.c:63</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-08"><div class="row"><div>
+<h3><span class="id">SR-08</span> safe state on sensor loss</h3>
+<p class="text">The robot shall enter the safe state when the range sensor has had no valid value for more than 100 ms.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_a_silent_sensor_leads_to_the_safe_state at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L73"><code>test/test_safety.c:73</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-09"><div class="row"><div>
+<h3><span class="id">SR-09</span> no driving in the safe state</h3>
+<p class="text">The robot shall keep its motors stopped as long as it is in the safe state.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_does_not_drive_in_the_safe_state at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L85"><code>test/test_safety.c:85</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-10"><div class="row"><div>
+<h3><span class="id">SR-10</span> leave the safe state on purpose</h3>
+<p class="text">The robot shall leave the safe state only on a reset command, and only when the cause is gone.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_a_reset_does_nothing_while_a_cause_is_present at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L115"><code>test/test_safety.c:115</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_a_reset_needs_the_cause_to_be_gone at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L98"><code>test/test_safety.c:98</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_waits_for_a_new_job_after_a_reset at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L129"><code>test/test_safety.c:129</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-11"><div class="row"><div>
+<h3><span class="id">SR-11</span> notice a stalled navigation</h3>
+<p class="text">The robot shall enter the safe state when the navigation has not run for more than 100 ms.</p>
+</div><dl>
+<dt>Level</dt><dd>component</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-health-monitor">Health Monitor</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_a_stalled_navigation_leads_to_the_safe_state at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L143"><code>test/test_safety.c:143</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-12"><div class="row"><div>
+<h3><span class="id">SR-12</span> refuse jobs on a low battery</h3>
+<p class="text">The robot shall refuse new jobs while its battery is below 20 %.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-battery">Battery</a></li><li><a href="#a-ARCH-mission">Mission</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_refuses_jobs_on_a_low_battery at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_battery.c#L9"><code>test/test_battery.c:9</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-13"><div class="row"><div>
+<h3><span class="id">SR-13</span> safe state on an empty battery</h3>
+<p class="text">The robot shall enter the safe state when its battery is below 5 %.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-battery">Battery</a></li><li><a href="#a-ARCH-health-monitor">Health Monitor</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_an_empty_battery_leads_to_the_safe_state at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_battery.c#L39"><code>test/test_battery.c:39</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-14"><div class="row"><div>
+<h3><span class="id">SR-14</span> ignore damaged messages</h3>
+<p class="text">The robot shall ignore messages with a wrong checksum.</p>
+</div><dl>
+<dt>Level</dt><dd>component</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-protocol">Protocol</a></li><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_ignores_every_damaged_message at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L29"><code>test/test_radio.c:29</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_understands_the_message_after_noise at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L46"><code>test/test_radio.c:46</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-15"><div class="row"><div>
+<h3><span class="id">SR-15</span> obey the operator&#39;s stop</h3>
+<p class="text">The robot shall enter the safe state on a stop command.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_a_stop_ends_the_job_even_with_a_reset_right_after_it at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L101"><code>test/test_radio.c:101</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_obeys_the_stop_command at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L59"><code>test/test_radio.c:59</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_obeys_the_stop_command_after_a_message_was_cut_off at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L84"><code>test/test_radio.c:84</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_obeys_the_stop_command_after_any_stray_byte at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L72"><code>test/test_radio.c:72</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-16"><div class="row"><div>
+<h3><span class="id">SR-16</span> stop without a connection</h3>
+<p class="text">The robot shall end its job when it has received no valid message for more than 2 s.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_ends_the_job_without_a_connection at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L114"><code>test/test_radio.c:114</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-17"><div class="row"><div>
+<h3><span class="id">SR-17</span> report the status</h3>
+<p class="text">The robot shall send its position, battery level and job state every 500 ms.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_reports_the_status at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L126"><code>test/test_radio.c:126</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+<li id="r-SR-18"><div class="row"><div>
+<h3><span class="id">SR-18</span> report the cause of a stop</h3>
+<p class="text">The robot shall name the cause of the safe state in its status.</p>
+</div><dl>
+<dt>Level</dt><dd>system</dd>
+<dt>Satisfied by</dt><dd><ul class="inline"><li><a href="#a-ARCH-safe-state">Safe State</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Verified by</dt><dd class="tests"><ul class="inline"><li>test_reports_the_cause_of_a_stop at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_radio.c#L151"><code>test/test_radio.c:151</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li><li>test_the_first_cause_stays at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/test/test_safety.c#L155"><code>test/test_safety.c:155</code></a> <span class="good"><span class="icon" aria-hidden="true">✓</span></span>&nbsp;passed</li></ul></dd>
+</dl></div></li>
+</ul>
+</section>
+<section id="architecture" aria-labelledby="architecture-title">
+<h2 id="architecture-title">Architecture</h2>
+<p class="muted">The elements of the system, the code behind them, and which of them may use each other.</p>
+<div id="diagram" class="board" data-start="">
+<div class="tools" hidden><label>Show <select autocomplete="off"><option value="">Top elements</option><option value="a-ARCH-application">Application</option><option value="a-ARCH-communication">Communication</option><option value="a-ARCH-drivers">Drivers</option><option value="a-ARCH-safety">Safety</option></select></label>
+<button type="button" data-up hidden>Up</button>
+<button type="button" data-zoom="-1" aria-label="Zoom out">−</button>
+<button type="button" data-zoom="1" aria-label="Zoom in">+</button></div>
+<div class="stage"><svg role="group" aria-label="Diagram of the architecture" width="1545" height="119" viewBox="0 0 1545 119">
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-communication" data-names="RemoteCommands, Telemetry"><title>Application uses Communication: RemoteCommands, Telemetry</title><path class="area" d="M179.8 51.3C196.8 51.3 196.8 41.3 213.8 41.3H413.6C431.5 41.3 431.5 49.6 449.4 49.6"/><path d="M179.8 51.3C196.8 51.3 196.8 41.3 213.8 41.3H413.6C431.5 41.3 431.5 49.6 449.4 49.6"/><path class="head" d="M449.4 49.6l-9 -4v8z"/><text x="313.7" y="45.3">RemoteCommands, Telemetry</text></g>
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-drivers" data-names="BatteryLevel, Board, Position"><title>Application uses Drivers: BatteryLevel, Board, Position</title><path class="area" d="M179.8 37.3C196.8 37.3 196.8 15.3 213.8 15.3H413.6C430.6 15.3 430.6 16.2 447.6 16.2H653.4C670.4 16.2 670.4 17 687.4 17H886.9C903.9 17 903.9 17.8 920.9 17.8H1120.4C1137.4 17.8 1137.4 24.8 1154.4 24.8H1357C1374 24.8 1374 31.8 1391 31.8"/><path d="M179.8 37.3C196.8 37.3 196.8 15.3 213.8 15.3H413.6C430.6 15.3 430.6 16.2 447.6 16.2H653.4C670.4 16.2 670.4 17 687.4 17H886.9C903.9 17 903.9 17.8 920.9 17.8H1120.4C1137.4 17.8 1137.4 24.8 1154.4 24.8H1357C1374 24.8 1374 31.8 1391 31.8"/><path class="head" d="M1391 31.8l-9 -4v8z"/><text x="787.1" y="21">BatteryLevel, Board, Positi…</text></g>
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-safety" data-names="DriveRequest, Heartbeat, ObstacleWatch, SafeState"><title>Application uses Safety: DriveRequest, Heartbeat, ObstacleWatch, SafeState</title><path class="area" d="M179.8 79.3C196.8 79.3 196.8 101.3 213.8 101.3H413.6C430.6 101.3 430.6 101.6 447.6 101.6H653.4C670.4 101.6 670.4 98.7 687.4 98.7H886.9C903.9 98.7 903.9 95.8 920.9 95.8H950.3"/><path d="M179.8 79.3C196.8 79.3 196.8 101.3 213.8 101.3H413.6C430.6 101.3 430.6 101.6 447.6 101.6H653.4C670.4 101.6 670.4 98.7 687.4 98.7H886.9C903.9 98.7 903.9 95.8 920.9 95.8H950.3"/><path class="head" d="M950.3 95.8l-9 -4v8z"/><text x="550.5" y="105.6">DriveRequest, Heartbeat, Ob…</text></g>
+<g class="arrow" data-from="a-ARCH-communication" data-to="a-ARCH-application" data-names="Mission"><title>Communication uses Application: Mission</title><path class="area" d="M449.4 63.6C431.5 63.6 431.5 75.3 413.6 75.3H213.8C196.8 75.3 196.8 65.3 179.8 65.3"/><path d="M449.4 63.6C431.5 63.6 431.5 75.3 413.6 75.3H213.8C196.8 75.3 196.8 65.3 179.8 65.3"/><path class="head" d="M179.8 65.3l9 -4v8z"/><text x="313.7" y="79.3">Mission</text></g>
+<g class="arrow" data-from="a-ARCH-communication" data-to="a-ARCH-drivers" data-names="BatteryLevel, Board, Position"><title>Communication uses Drivers: BatteryLevel, Board, Position</title><path class="area" d="M651.5 49.6C669.4 49.6 669.4 46.7 687.4 46.7H886.9C903.9 46.7 903.9 43.8 920.9 43.8H1120.4C1137.4 43.8 1137.4 43.3 1154.4 43.3H1357C1374 43.3 1374 45.8 1391 45.8"/><path d="M651.5 49.6C669.4 49.6 669.4 46.7 687.4 46.7H886.9C903.9 46.7 903.9 43.8 920.9 43.8H1120.4C1137.4 43.8 1137.4 43.3 1154.4 43.3H1357C1374 43.3 1374 45.8 1391 45.8"/><path class="head" d="M1391 45.8l-9 -4v8z"/><text x="1020.6" y="47.8">BatteryLevel, Board, Positi…</text></g>
+<g class="arrow" data-from="a-ARCH-communication" data-to="a-ARCH-safety" data-names="SafeState"><title>Communication uses Safety: SafeState</title><path class="area" d="M651.5 63.6C669.4 63.6 669.4 72.7 687.4 72.7H886.9C903.9 72.7 903.9 81.8 920.9 81.8H950.3"/><path d="M651.5 63.6C669.4 63.6 669.4 72.7 687.4 72.7H886.9C903.9 72.7 903.9 81.8 920.9 81.8H950.3"/><path class="head" d="M950.3 81.8l-9 -4v8z"/><text x="787.1" y="76.7">SafeState</text></g>
+<g class="arrow" data-from="a-ARCH-safety" data-to="a-ARCH-drivers" data-names="BatteryLevel, Contact, Distance, MotorControl"><title>Safety uses Drivers: BatteryLevel, Contact, Distance, MotorControl</title><path class="area" d="M1091 88.8H1120.4C1137.4 88.8 1137.4 69.3 1154.4 69.3H1357C1374 69.3 1374 59.8 1391 59.8"/><path d="M1091 88.8H1120.4C1137.4 88.8 1137.4 69.3 1154.4 69.3H1357C1374 69.3 1374 59.8 1391 59.8"/><path class="head" d="M1391 59.8l-9 -4v8z"/><text x="1255.7" y="73.3">BatteryLevel, Contact, Dist…</text></g>
+<a class="box parent" href="#a-ARCH-application"><title>Application, 3 parts</title><rect x="8" y="25.3" width="171.8" height="66" rx="4"/><text x="93.9" y="63.3">Application, 3 parts</text></a>
+<a class="box parent" href="#a-ARCH-communication"><title>Communication, 3 parts</title><rect x="449.4" y="36.6" width="202.1" height="40" rx="4"/><text x="550.5" y="61.6">Communication, 3 parts</text></a>
+<a class="box parent" href="#a-ARCH-drivers"><title>Drivers, 6 parts</title><rect x="1391" y="19.8" width="145.5" height="52" rx="4"/><text x="1463.8" y="50.8">Drivers, 6 parts</text></a>
+<a class="box parent" href="#a-ARCH-safety"><title>Safety, 4 parts</title><rect x="950.3" y="68.8" width="140.8" height="40" rx="4"/><text x="1020.6" y="93.8">Safety, 4 parts</text></a>
+</svg></div>
+<aside id="panel" class="panel" aria-label="Details" hidden><div role="status"></div><div></div></aside>
+</div>
+<ul class="list">
+<li id="a-ARCH-application"><div class="row"><div>
+<h3>Application <span class="id muted">ARCH-application</span></h3>
+<p>Decides where the robot goes.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/application.md"><code>system/architecture/application.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>subsystem</dd>
+<dt>Parts</dt><dd class="parts"><ul class="inline"><li><a href="#a-ARCH-mission">Mission</a></li><li><a href="#a-ARCH-navigation">Navigation</a></li><li><a href="#a-ARCH-scheduler">Scheduler</a></li></ul></dd>
+</dl></div>
+<details class="picture"><summary>Diagram</summary><svg role="group" aria-label="The parts of Application" width="1561" height="170" viewBox="0 0 1561 170">
+<g class="arrow" data-from="a-ARCH-communication" data-to="a-ARCH-mission" data-names="Mission"><title>Communication uses Mission: Mission</title><path class="area" d="M575.5 113C592.5 113 592.5 100.7 609.5 100.7H684.7C701.7 100.7 701.7 95.5 718.7 95.5H781.3"/><path d="M575.5 113C592.5 113 592.5 100.7 609.5 100.7H684.7C701.7 100.7 701.7 95.5 718.7 95.5H781.3"/><path class="head" d="M781.3 95.5l-9 -4v8z"/><text x="647.1" y="104.7">Mission</text></g>
+<g class="arrow" data-from="a-ARCH-mission" data-to="a-ARCH-drivers" data-names="BatteryLevel"><title>Mission uses Drivers: BatteryLevel</title><path class="area" d="M861.8 102.5H924.4C941.4 102.5 941.4 119.2 958.4 119.2H1033.6C1050.6 119.2 1050.6 129.4 1067.6 129.4H1170C1187 129.4 1187 129.9 1204 129.9H1372.6C1389.6 129.9 1389.6 127.4 1406.6 127.4"/><path d="M861.8 102.5H924.4C941.4 102.5 941.4 119.2 958.4 119.2H1033.6C1050.6 119.2 1050.6 129.4 1067.6 129.4H1170C1187 129.4 1187 129.9 1204 129.9H1372.6C1389.6 129.9 1389.6 127.4 1406.6 127.4"/><path class="head" d="M1406.6 127.4l-9 -4v8z"/><text x="1118.8" y="133.4">BatteryLevel</text></g>
+<g class="arrow" data-from="a-ARCH-mission" data-to="a-ARCH-navigation" data-names="Navigation"><title>Mission uses Navigation: Navigation</title><path class="area" d="M861.8 88.5H924.4C941.4 88.5 941.4 87.7 958.4 87.7H1033.6C1050.6 87.7 1050.6 91.4 1067.6 91.4"/><path d="M861.8 88.5H924.4C941.4 88.5 941.4 87.7 958.4 87.7H1033.6C1050.6 87.7 1050.6 91.4 1067.6 91.4"/><path class="head" d="M1067.6 91.4l-9 -4v8z"/><text x="996" y="91.7">Navigation</text></g>
+<g class="arrow" data-from="a-ARCH-mission" data-to="a-ARCH-safety" data-names="SafeState"><title>Mission uses Safety: SafeState</title><path class="area" d="M861.8 74.5H924.4C941.4 74.5 941.4 61.7 958.4 61.7H1033.6C1050.6 61.7 1050.6 39.4 1067.6 39.4H1170C1187 39.4 1187 38.9 1204 38.9H1372.6C1390.8 38.9 1390.8 41.4 1409 41.4"/><path d="M861.8 74.5H924.4C941.4 74.5 941.4 61.7 958.4 61.7H1033.6C1050.6 61.7 1050.6 39.4 1067.6 39.4H1170C1187 39.4 1187 38.9 1204 38.9H1372.6C1390.8 38.9 1390.8 41.4 1409 41.4"/><path class="head" d="M1409 41.4l-9 -4v8z"/><text x="1118.8" y="43.4">SafeState</text></g>
+<g class="arrow" data-from="a-ARCH-navigation" data-to="a-ARCH-drivers" data-names="Position"><title>Navigation uses Drivers: Position</title><path class="area" d="M1170 91.4C1187 91.4 1187 103.9 1204 103.9H1372.6C1389.6 103.9 1389.6 113.4 1406.6 113.4"/><path d="M1170 91.4C1187 91.4 1187 103.9 1204 103.9H1372.6C1389.6 103.9 1389.6 113.4 1406.6 113.4"/><path class="head" d="M1406.6 113.4l-9 -4v8z"/><text x="1288.3" y="107.9">Position</text></g>
+<g class="arrow" data-from="a-ARCH-navigation" data-to="a-ARCH-safety" data-names="DriveRequest, Heartbeat"><title>Navigation uses Safety: DriveRequest, Heartbeat</title><path class="area" d="M1170 77.4C1187 77.4 1187 64.9 1204 64.9H1372.6C1390.8 64.9 1390.8 55.4 1409 55.4"/><path d="M1170 77.4C1187 77.4 1187 64.9 1204 64.9H1372.6C1390.8 64.9 1390.8 55.4 1409 55.4"/><path class="head" d="M1409 55.4l-9 -4v8z"/><text x="1288.3" y="68.9">DriveRequest, Heartbeat</text></g>
+<g class="arrow" data-from="a-ARCH-scheduler" data-to="a-ARCH-communication" data-names="RemoteCommands, Telemetry"><title>Scheduler uses Communication: RemoteCommands, Telemetry</title><path class="area" d="M105.6 91.2C122.6 91.2 122.6 96.5 139.6 96.5H339.4C356.4 96.5 356.4 113 373.4 113"/><path d="M105.6 91.2C122.6 91.2 122.6 96.5 139.6 96.5H339.4C356.4 96.5 356.4 113 373.4 113"/><path class="head" d="M373.4 113l-9 -4v8z"/><text x="239.5" y="100.5">RemoteCommands, Telemetry</text></g>
+<g class="arrow" data-from="a-ARCH-scheduler" data-to="a-ARCH-drivers" data-names="Board"><title>Scheduler uses Drivers: Board</title><path class="area" d="M105.6 105.2C122.6 105.2 122.6 131.8 139.6 131.8H339.4C356.4 131.8 356.4 150 373.4 150H575.5C592.5 150 592.5 151.3 609.5 151.3H684.7C701.7 151.3 701.7 152.7 718.7 152.7H924.4C941.4 152.7 941.4 154 958.4 154H1033.6C1050.6 154 1050.6 155.4 1067.6 155.4H1170C1187 155.4 1187 148.4 1204 148.4H1372.6C1389.6 148.4 1389.6 141.4 1406.6 141.4"/><path d="M105.6 105.2C122.6 105.2 122.6 131.8 139.6 131.8H339.4C356.4 131.8 356.4 150 373.4 150H575.5C592.5 150 592.5 151.3 609.5 151.3H684.7C701.7 151.3 701.7 152.7 718.7 152.7H924.4C941.4 152.7 941.4 154 958.4 154H1033.6C1050.6 154 1050.6 155.4 1067.6 155.4H1170C1187 155.4 1187 148.4 1204 148.4H1372.6C1389.6 148.4 1389.6 141.4 1406.6 141.4"/><path class="head" d="M1406.6 141.4l-9 -4v8z"/><text x="821.6" y="156.7">Board</text></g>
+<g class="arrow" data-from="a-ARCH-scheduler" data-to="a-ARCH-mission" data-names="Mission"><title>Scheduler uses Mission: Mission</title><path class="area" d="M105.6 77.2C122.6 77.2 122.6 70.5 139.6 70.5H339.4C356.4 70.5 356.4 68 373.4 68H575.5C592.5 68 592.5 73.1 609.5 73.1H684.7C701.7 73.1 701.7 81.5 718.7 81.5H781.3"/><path d="M105.6 77.2C122.6 77.2 122.6 70.5 139.6 70.5H339.4C356.4 70.5 356.4 68 373.4 68H575.5C592.5 68 592.5 73.1 609.5 73.1H684.7C701.7 73.1 701.7 81.5 718.7 81.5H781.3"/><path class="head" d="M781.3 81.5l-9 -4v8z"/><text x="474.4" y="72">Mission</text></g>
+<g class="arrow" data-from="a-ARCH-scheduler" data-to="a-ARCH-navigation" data-names="Navigation"><title>Scheduler uses Navigation: Navigation</title><path class="area" d="M105.6 63.2C122.6 63.2 122.6 52.5 139.6 52.5H339.4C356.4 52.5 356.4 42 373.4 42H575.5C592.5 42 592.5 44.8 609.5 44.8H684.7C701.7 44.8 701.7 44.2 718.7 44.2H924.4C941.4 44.2 941.4 43.7 958.4 43.7H1033.6C1050.6 43.7 1050.6 77.4 1067.6 77.4"/><path d="M105.6 63.2C122.6 63.2 122.6 52.5 139.6 52.5H339.4C356.4 52.5 356.4 42 373.4 42H575.5C592.5 42 592.5 44.8 609.5 44.8H684.7C701.7 44.8 701.7 44.2 718.7 44.2H924.4C941.4 44.2 941.4 43.7 958.4 43.7H1033.6C1050.6 43.7 1050.6 77.4 1067.6 77.4"/><path class="head" d="M1067.6 77.4l-9 -4v8z"/><text x="647.1" y="48.8">Navigation</text></g>
+<g class="arrow" data-from="a-ARCH-scheduler" data-to="a-ARCH-safety" data-names="DriveRequest, Heartbeat, ObstacleWatch, SafeState"><title>Scheduler uses Safety: DriveRequest, Heartbeat, ObstacleWatch, SafeState</title><path class="area" d="M105.6 49.2C122.6 49.2 122.6 34.5 139.6 34.5H339.4C356.4 34.5 356.4 24 373.4 24H575.5C592.5 24 592.5 18.8 609.5 18.8H684.7C701.7 18.8 701.7 17 718.7 17H924.4C941.4 17 941.4 15.2 958.4 15.2H1033.6C1050.6 15.2 1050.6 13.4 1067.6 13.4H1170C1187 13.4 1187 20.4 1204 20.4H1372.6C1390.8 20.4 1390.8 27.4 1409 27.4"/><path d="M105.6 49.2C122.6 49.2 122.6 34.5 139.6 34.5H339.4C356.4 34.5 356.4 24 373.4 24H575.5C592.5 24 592.5 18.8 609.5 18.8H684.7C701.7 18.8 701.7 17 718.7 17H924.4C941.4 17 941.4 15.2 958.4 15.2H1033.6C1050.6 15.2 1050.6 13.4 1067.6 13.4H1170C1187 13.4 1187 20.4 1204 20.4H1372.6C1390.8 20.4 1390.8 27.4 1409 27.4"/><path class="head" d="M1409 27.4l-9 -4v8z"/><text x="821.6" y="21">DriveRequest, Heartbeat, Ob…</text></g>
+<a class="box parent" href="#a-ARCH-communication"><title>Communication, 3 parts</title><rect x="373.4" y="93" width="202.1" height="40" rx="4"/><text x="474.4" y="118">Communication, 3 parts</text></a>
+<a class="box parent" href="#a-ARCH-drivers"><title>Drivers, 6 parts</title><rect x="1406.6" y="101.4" width="145.5" height="52" rx="4"/><text x="1479.4" y="132.4">Drivers, 6 parts</text></a>
+<a class="box" href="#a-ARCH-mission"><title>Mission</title><rect x="781.3" y="62.5" width="80.4" height="52" rx="4"/><text x="821.6" y="93.5">Mission</text></a>
+<a class="box" href="#a-ARCH-navigation"><title>Navigation</title><rect x="1067.6" y="64.4" width="102.4" height="40" rx="4"/><text x="1118.8" y="89.4">Navigation</text></a>
+<a class="box parent" href="#a-ARCH-safety"><title>Safety, 4 parts</title><rect x="1409" y="15.4" width="140.8" height="52" rx="4"/><text x="1479.4" y="46.4">Safety, 4 parts</text></a>
+<a class="box" href="#a-ARCH-scheduler"><title>Scheduler</title><rect x="8" y="37.2" width="97.6" height="80" rx="4"/><text x="56.8" y="82.2">Scheduler</text></a>
+</svg></details></li>
+<li id="a-ARCH-battery"><div class="row"><div>
+<h3>Battery <span class="id muted">ARCH-battery</span></h3>
+<p>Measures the charge of the battery.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/battery.md"><code>system/architecture/battery.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-drivers">Drivers</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-12"><code>SR-12</code></a> refuse jobs on a low battery</li><li><a href="#r-SR-13"><code>SR-13</code></a> safe state on an empty battery</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-board">Board</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-health-monitor">Health Monitor</a></li><li><a href="#a-ARCH-mission">Mission</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>BatteryLevel</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Board</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/battery.c"><code>src/drivers/battery.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/battery.h"><code>src/drivers/battery.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-board"><div class="row"><div>
+<h3>Board <span class="id muted">ARCH-board</span></h3>
+<p>Registers, clock and radio of the circuit board. On a PC, they are simulated.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/board.md"><code>system/architecture/board.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-drivers">Drivers</a></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-battery">Battery</a></li><li><a href="#a-ARCH-bumper">Bumper</a></li><li><a href="#a-ARCH-motor-driver">Motor Driver</a></li><li><a href="#a-ARCH-odometry">Odometry</a></li><li><a href="#a-ARCH-range-sensor">Range Sensor</a></li><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li><li><a href="#a-ARCH-scheduler">Scheduler</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Board</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/board.c"><code>src/drivers/board.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/board.h"><code>src/drivers/board.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-bumper"><div class="row"><div>
+<h3>Bumper <span class="id muted">ARCH-bumper</span></h3>
+<p>Tells whether something touches the robot.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/bumper.md"><code>system/architecture/bumper.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-drivers">Drivers</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-07"><code>SR-07</code></a> safe state on contact</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-board">Board</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Contact</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Board</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/bumper.c"><code>src/drivers/bumper.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/bumper.h"><code>src/drivers/bumper.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-communication"><div class="row"><div>
+<h3>Communication <span class="id muted">ARCH-communication</span></h3>
+<p>Talks to the operator by radio.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/communication.md"><code>system/architecture/communication.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>subsystem</dd>
+<dt>Parts</dt><dd class="parts"><ul class="inline"><li><a href="#a-ARCH-protocol">Protocol</a></li><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+</dl></div>
+<details class="picture"><summary>Diagram</summary><svg role="group" aria-label="The parts of Communication" width="958" height="204" viewBox="0 0 958 204">
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-remote-commands" data-names="RemoteCommands"><title>Application uses Remote Commands: RemoteCommands</title><path class="area" d="M179.8 81C196.8 81 196.8 51 213.8 51H338.1C355.1 51 355.1 50.8 372.1 50.8"/><path d="M179.8 81C196.8 81 196.8 51 213.8 51H338.1C355.1 51 355.1 50.8 372.1 50.8"/><path class="head" d="M372.1 50.8l-9 -4v8z"/><text x="276" y="55">RemoteCommands</text></g>
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-telemetry" data-names="Telemetry"><title>Application uses Telemetry: Telemetry</title><path class="area" d="M179.8 109C196.8 109 196.8 119 213.8 119H338.1C355.1 119 355.1 139.2 372.1 139.2H403.1"/><path d="M179.8 109C196.8 109 196.8 119 213.8 119H338.1C355.1 119 355.1 139.2 372.1 139.2H403.1"/><path class="head" d="M403.1 139.2l-9 -4v8z"/><text x="276" y="123">Telemetry</text></g>
+<g class="arrow" data-from="a-ARCH-remote-commands" data-to="a-ARCH-application" data-names="Mission"><title>Remote Commands uses Application: Mission</title><path class="area" d="M372.1 64.8C355.1 64.8 355.1 85 338.1 85H213.8C196.8 85 196.8 95 179.8 95"/><path d="M372.1 64.8C355.1 64.8 355.1 85 338.1 85H213.8C196.8 85 196.8 95 179.8 95"/><path class="head" d="M179.8 95l9 -4v8z"/><text x="276" y="89">Mission</text></g>
+<g class="arrow" data-from="a-ARCH-remote-commands" data-to="a-ARCH-drivers" data-names="Board"><title>Remote Commands uses Drivers: Board</title><path class="area" d="M536.5 43.8C553.5 43.8 553.5 17 570.5 17H770.1C787.1 17 787.1 39 804.1 39"/><path d="M536.5 43.8C553.5 43.8 553.5 17 570.5 17H770.1C787.1 17 787.1 39 804.1 39"/><path class="head" d="M804.1 39l-9 -4v8z"/><text x="670.3" y="21">Board</text></g>
+<g class="arrow" data-from="a-ARCH-remote-commands" data-to="a-ARCH-protocol" data-names="Messages"><title>Remote Commands uses Protocol: Messages</title><path class="area" d="M536.5 57.8C553.5 57.8 553.5 51 570.5 51H770.1C787.1 51 787.1 95 804.1 95H832.2"/><path d="M536.5 57.8C553.5 57.8 553.5 51 570.5 51H770.1C787.1 51 787.1 95 804.1 95H832.2"/><path class="head" d="M832.2 95l-9 -4v8z"/><text x="670.3" y="55">Messages</text></g>
+<g class="arrow" data-from="a-ARCH-remote-commands" data-to="a-ARCH-safety" data-names="SafeState"><title>Remote Commands uses Safety: SafeState</title><path class="area" d="M536.5 71.8C553.5 71.8 553.5 85 570.5 85H770.1C788.2 85 788.2 151 806.4 151"/><path d="M536.5 71.8C553.5 71.8 553.5 85 570.5 85H770.1C788.2 85 788.2 151 806.4 151"/><path class="head" d="M806.4 151l-9 -4v8z"/><text x="670.3" y="89">SafeState</text></g>
+<g class="arrow" data-from="a-ARCH-telemetry" data-to="a-ARCH-application" data-names="Mission"><title>Telemetry uses Application: Mission</title><path class="area" d="M403.1 153.2H372.1C355.1 153.2 355.1 153 338.1 153H213.8C196.8 153 196.8 123 179.8 123"/><path d="M403.1 153.2H372.1C355.1 153.2 355.1 153 338.1 153H213.8C196.8 153 196.8 123 179.8 123"/><path class="head" d="M179.8 123l9 -4v8z"/><text x="276" y="157">Mission</text></g>
+<g class="arrow" data-from="a-ARCH-telemetry" data-to="a-ARCH-drivers" data-names="BatteryLevel, Board, Position"><title>Telemetry uses Drivers: BatteryLevel, Board, Position</title><path class="area" d="M505.6 132.2H536.5C553.5 132.2 553.5 119 570.5 119H770.1C787.1 119 787.1 53 804.1 53"/><path d="M505.6 132.2H536.5C553.5 132.2 553.5 119 570.5 119H770.1C787.1 119 787.1 53 804.1 53"/><path class="head" d="M804.1 53l-9 -4v8z"/><text x="670.3" y="123">BatteryLevel, Board, Positi…</text></g>
+<g class="arrow" data-from="a-ARCH-telemetry" data-to="a-ARCH-protocol" data-names="Messages"><title>Telemetry uses Protocol: Messages</title><path class="area" d="M505.6 146.2H536.5C553.5 146.2 553.5 153 570.5 153H770.1C787.1 153 787.1 109 804.1 109H832.2"/><path d="M505.6 146.2H536.5C553.5 146.2 553.5 153 570.5 153H770.1C787.1 153 787.1 109 804.1 109H832.2"/><path class="head" d="M832.2 109l-9 -4v8z"/><text x="670.3" y="157">Messages</text></g>
+<g class="arrow" data-from="a-ARCH-telemetry" data-to="a-ARCH-safety" data-names="SafeState"><title>Telemetry uses Safety: SafeState</title><path class="area" d="M505.6 160.2H536.5C553.5 160.2 553.5 187 570.5 187H770.1C788.2 187 788.2 165 806.4 165"/><path d="M505.6 160.2H536.5C553.5 160.2 553.5 187 570.5 187H770.1C788.2 187 788.2 165 806.4 165"/><path class="head" d="M806.4 165l-9 -4v8z"/><text x="670.3" y="191">SafeState</text></g>
+<a class="box parent" href="#a-ARCH-application"><title>Application, 3 parts</title><rect x="8" y="69" width="171.8" height="66" rx="4"/><text x="93.9" y="107">Application, 3 parts</text></a>
+<a class="box parent" href="#a-ARCH-drivers"><title>Drivers, 6 parts</title><rect x="804.1" y="26" width="145.5" height="40" rx="4"/><text x="876.8" y="51">Drivers, 6 parts</text></a>
+<a class="box" href="#a-ARCH-protocol"><title>Protocol</title><rect x="832.2" y="82" width="89.2" height="40" rx="4"/><text x="876.8" y="107">Protocol</text></a>
+<a class="box" href="#a-ARCH-remote-commands"><title>Remote Commands</title><rect x="372.1" y="31.8" width="164.4" height="52" rx="4"/><text x="454.3" y="62.8">Remote Commands</text></a>
+<a class="box parent" href="#a-ARCH-safety"><title>Safety, 4 parts</title><rect x="806.4" y="138" width="140.8" height="40" rx="4"/><text x="876.8" y="163">Safety, 4 parts</text></a>
+<a class="box" href="#a-ARCH-telemetry"><title>Telemetry</title><rect x="403.1" y="120.2" width="102.5" height="52" rx="4"/><text x="454.3" y="151.2">Telemetry</text></a>
+</svg></details></li>
+<li id="a-ARCH-drive-gate"><div class="row"><div>
+<h3>Drive Gate <span class="id muted">ARCH-drive-gate</span></h3>
+<p>The only way to the motors: limits speed and acceleration, and stops in the safe state.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/drive-gate.md"><code>system/architecture/drive-gate.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-safety">Safety</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-02"><code>SR-02</code></a> limit the speed</li><li><a href="#r-SR-03"><code>SR-03</code></a> accelerate gently</li><li><a href="#r-SR-05"><code>SR-05</code></a> stop for obstacles</li><li><a href="#r-SR-06"><code>SR-06</code></a> slow down near obstacles</li><li><a href="#r-SR-09"><code>SR-09</code></a> no driving in the safe state</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-motor-driver">Motor Driver</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-navigation">Navigation</a></li><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li><li><a href="#a-ARCH-scheduler">Scheduler</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>DriveRequest</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>MotorControl</code></li><li><code>SafeState</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/drive_gate.c"><code>src/safety/drive_gate.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/drive_gate.h"><code>src/safety/drive_gate.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-drivers"><div class="row"><div>
+<h3>Drivers <span class="id muted">ARCH-drivers</span></h3>
+<p>Talk to the hardware.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/drivers.md"><code>system/architecture/drivers.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>subsystem</dd>
+<dt>Parts</dt><dd class="parts"><ul class="inline"><li><a href="#a-ARCH-battery">Battery</a></li><li><a href="#a-ARCH-board">Board</a></li><li><a href="#a-ARCH-bumper">Bumper</a></li><li><a href="#a-ARCH-motor-driver">Motor Driver</a></li><li><a href="#a-ARCH-odometry">Odometry</a></li><li><a href="#a-ARCH-range-sensor">Range Sensor</a></li></ul></dd>
+</dl></div>
+<details class="picture"><summary>Diagram</summary><svg role="group" aria-label="The parts of Drivers" width="689" height="360" viewBox="0 0 689 360">
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-battery" data-names="BatteryLevel"><title>Application uses Battery: BatteryLevel</title><path class="area" d="M195 304.7H210.1C227.1 304.7 227.1 287.4 244.1 287.4H341C358 287.4 358 216 375 216H395"/><path d="M195 304.7H210.1C227.1 304.7 227.1 287.4 244.1 287.4H341C358 287.4 358 216 375 216H395"/><path class="head" d="M395 216l-9 -4v8z"/><text x="292.5" y="291.4">BatteryLevel</text></g>
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-board" data-names="Board"><title>Application uses Board: Board</title><path class="area" d="M195 332.7H210.1C227.1 332.7 227.1 347.4 244.1 347.4H341C358 347.4 358 343 375 343H499.5C516.5 343 516.5 309 533.5 309H579C596 309 596 248.9 613 248.9"/><path d="M195 332.7H210.1C227.1 332.7 227.1 347.4 244.1 347.4H341C358 347.4 358 343 375 343H499.5C516.5 343 516.5 309 533.5 309H579C596 309 596 248.9 613 248.9"/><path class="head" d="M613 248.9l-9 -4v8z"/><text x="437.3" y="347">Board</text></g>
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-odometry" data-names="Position"><title>Application uses Odometry: Position</title><path class="area" d="M195 318.7H210.1C227.1 318.7 227.1 321.4 244.1 321.4H341C358 321.4 358 305 375 305H388.4"/><path d="M195 318.7H210.1C227.1 318.7 227.1 321.4 244.1 321.4H341C358 321.4 358 305 375 305H388.4"/><path class="head" d="M388.4 305l-9 -4v8z"/><text x="292.5" y="325.4">Position</text></g>
+<g class="arrow" data-from="a-ARCH-battery" data-to="a-ARCH-board" data-names="Board"><title>Battery uses Board: Board</title><path class="area" d="M479.5 202H499.5C516.5 202 516.5 210.9 533.5 210.9H579C596 210.9 596 206.9 613 206.9"/><path d="M479.5 202H499.5C516.5 202 516.5 210.9 533.5 210.9H579C596 210.9 596 206.9 613 206.9"/><path class="head" d="M613 206.9l-9 -4v8z"/><text x="556.2" y="214.9">Board</text></g>
+<g class="arrow" data-from="a-ARCH-bumper" data-to="a-ARCH-board" data-names="Board"><title>Bumper uses Board: Board</title><path class="area" d="M477.7 28H499.5C516.5 28 516.5 108.9 533.5 108.9H579C596 108.9 596 164.9 613 164.9"/><path d="M477.7 28H499.5C516.5 28 516.5 108.9 533.5 108.9H579C596 108.9 596 164.9 613 164.9"/><path class="head" d="M613 164.9l-9 -4v8z"/><text x="556.2" y="112.9">Board</text></g>
+<g class="arrow" data-from="a-ARCH-communication" data-to="a-ARCH-battery" data-names="BatteryLevel"><title>Communication uses Battery: BatteryLevel</title><path class="area" d="M210.1 213.4C227.1 213.4 227.1 201.4 244.1 201.4H341C358 201.4 358 202 375 202H395"/><path d="M210.1 213.4C227.1 213.4 227.1 201.4 244.1 201.4H341C358 201.4 358 202 375 202H395"/><path class="head" d="M395 202l-9 -4v8z"/><text x="292.5" y="205.4">BatteryLevel</text></g>
+<g class="arrow" data-from="a-ARCH-communication" data-to="a-ARCH-board" data-names="Board"><title>Communication uses Board: Board</title><path class="area" d="M210.1 227.4H244.1H341C358 227.4 358 253 375 253H499.5C516.5 253 516.5 236.9 533.5 236.9H579C596 236.9 596 220.9 613 220.9"/><path d="M210.1 227.4H244.1H341C358 227.4 358 253 375 253H499.5C516.5 253 516.5 236.9 533.5 236.9H579C596 236.9 596 220.9 613 220.9"/><path class="head" d="M613 220.9l-9 -4v8z"/><text x="437.3" y="257">Board</text></g>
+<g class="arrow" data-from="a-ARCH-communication" data-to="a-ARCH-odometry" data-names="Position"><title>Communication uses Odometry: Position</title><path class="area" d="M210.1 241.4C227.1 241.4 227.1 253.4 244.1 253.4H341C358 253.4 358 291 375 291H388.4"/><path d="M210.1 241.4C227.1 241.4 227.1 253.4 244.1 253.4H341C358 253.4 358 291 375 291H388.4"/><path class="head" d="M388.4 291l-9 -4v8z"/><text x="292.5" y="257.4">Position</text></g>
+<g class="arrow" data-from="a-ARCH-motor-driver" data-to="a-ARCH-board" data-names="Board"><title>Motor Driver uses Board: Board</title><path class="area" d="M499.3 84C516.4 84 516.4 142.9 533.5 142.9H579C596 142.9 596 178.9 613 178.9"/><path d="M499.3 84C516.4 84 516.4 142.9 533.5 142.9H579C596 142.9 596 178.9 613 178.9"/><path class="head" d="M613 178.9l-9 -4v8z"/><text x="556.2" y="146.9">Board</text></g>
+<g class="arrow" data-from="a-ARCH-odometry" data-to="a-ARCH-board" data-names="Board"><title>Odometry uses Board: Board</title><path class="area" d="M486.1 298H499.5C516.5 298 516.5 262.9 533.5 262.9H579C596 262.9 596 234.9 613 234.9"/><path d="M486.1 298H499.5C516.5 298 516.5 262.9 533.5 262.9H579C596 262.9 596 234.9 613 234.9"/><path class="head" d="M613 234.9l-9 -4v8z"/><text x="556.2" y="266.9">Board</text></g>
+<g class="arrow" data-from="a-ARCH-range-sensor" data-to="a-ARCH-board" data-names="Board"><title>Range Sensor uses Board: Board</title><path class="area" d="M499.5 140C516.5 140 516.5 176.9 533.5 176.9H579C596 176.9 596 192.9 613 192.9"/><path d="M499.5 140C516.5 140 516.5 176.9 533.5 176.9H579C596 176.9 596 192.9 613 192.9"/><path class="head" d="M613 192.9l-9 -4v8z"/><text x="556.2" y="180.9">Board</text></g>
+<g class="arrow" data-from="a-ARCH-safety" data-to="a-ARCH-battery" data-names="BatteryLevel"><title>Safety uses Battery: BatteryLevel</title><path class="area" d="M179.4 134.5H210.1C227.1 134.5 227.1 164.5 244.1 164.5H341C358 164.5 358 188 375 188H395"/><path d="M179.4 134.5H210.1C227.1 134.5 227.1 164.5 244.1 164.5H341C358 164.5 358 188 375 188H395"/><path class="head" d="M395 188l-9 -4v8z"/><text x="292.5" y="168.5">BatteryLevel</text></g>
+<g class="arrow" data-from="a-ARCH-safety" data-to="a-ARCH-bumper" data-names="Contact"><title>Safety uses Bumper: Contact</title><path class="area" d="M179.4 92.5H210.1C227.1 92.5 227.1 62.5 244.1 62.5H341C358 62.5 358 28 375 28H396.8"/><path d="M179.4 92.5H210.1C227.1 92.5 227.1 62.5 244.1 62.5H341C358 62.5 358 28 375 28H396.8"/><path class="head" d="M396.8 28l-9 -4v8z"/><text x="292.5" y="66.5">Contact</text></g>
+<g class="arrow" data-from="a-ARCH-safety" data-to="a-ARCH-motor-driver" data-names="MotorControl"><title>Safety uses Motor Driver: MotorControl</title><path class="area" d="M179.4 106.5H210.1C227.1 106.5 227.1 96.5 244.1 96.5H341C358.1 96.5 358.1 84 375.2 84"/><path d="M179.4 106.5H210.1C227.1 106.5 227.1 96.5 244.1 96.5H341C358.1 96.5 358.1 84 375.2 84"/><path class="head" d="M375.2 84l-9 -4v8z"/><text x="292.5" y="100.5">MotorControl</text></g>
+<g class="arrow" data-from="a-ARCH-safety" data-to="a-ARCH-range-sensor" data-names="Distance"><title>Safety uses Range Sensor: Distance</title><path class="area" d="M179.4 120.5H210.1C227.1 120.5 227.1 130.5 244.1 130.5H341C358 130.5 358 140 375 140"/><path d="M179.4 120.5H210.1C227.1 120.5 227.1 130.5 244.1 130.5H341C358 130.5 358 140 375 140"/><path class="head" d="M375 140l-9 -4v8z"/><text x="292.5" y="134.5">Distance</text></g>
+<a class="box parent" href="#a-ARCH-application"><title>Application, 3 parts</title><rect x="23.1" y="292.7" width="171.8" height="52" rx="4"/><text x="109" y="323.7">Application, 3 parts</text></a>
+<a class="box" href="#a-ARCH-battery"><title>Battery</title><rect x="395" y="176" width="84.5" height="52" rx="4"/><text x="437.3" y="207">Battery</text></a>
+<a class="box" href="#a-ARCH-board"><title>Board</title><rect x="613" y="152.9" width="67.7" height="108" rx="4"/><text x="646.8" y="211.9">Board</text></a>
+<a class="box" href="#a-ARCH-bumper"><title>Bumper</title><rect x="396.8" y="8" width="81" height="40" rx="4"/><text x="437.3" y="33">Bumper</text></a>
+<a class="box parent" href="#a-ARCH-communication"><title>Communication, 3 parts</title><rect x="8" y="201.4" width="202.1" height="52" rx="4"/><text x="109" y="232.4">Communication, 3 parts</text></a>
+<a class="box" href="#a-ARCH-motor-driver"><title>Motor Driver</title><rect x="375.2" y="64" width="124.1" height="40" rx="4"/><text x="437.3" y="89">Motor Driver</text></a>
+<a class="box" href="#a-ARCH-odometry"><title>Odometry</title><rect x="388.4" y="278" width="97.8" height="40" rx="4"/><text x="437.3" y="303">Odometry</text></a>
+<a class="box" href="#a-ARCH-range-sensor"><title>Range Sensor</title><rect x="375" y="120" width="124.5" height="40" rx="4"/><text x="437.3" y="145">Range Sensor</text></a>
+<a class="box parent" href="#a-ARCH-safety"><title>Safety, 4 parts</title><rect x="38.7" y="80.5" width="140.8" height="66" rx="4"/><text x="109" y="118.5">Safety, 4 parts</text></a>
+</svg></details></li>
+<li id="a-ARCH-health-monitor"><div class="row"><div>
+<h3>Health Monitor <span class="id muted">ARCH-health-monitor</span></h3>
+<p>Watches the battery and whether the navigation is still running.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/health-monitor.md"><code>system/architecture/health-monitor.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-safety">Safety</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-11"><code>SR-11</code></a> notice a stalled navigation</li><li><a href="#r-SR-13"><code>SR-13</code></a> safe state on an empty battery</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-battery">Battery</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-navigation">Navigation</a></li><li><a href="#a-ARCH-scheduler">Scheduler</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Heartbeat</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>SafeState</code></li><li><code>BatteryLevel</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/health_monitor.c"><code>src/safety/health_monitor.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/health_monitor.h"><code>src/safety/health_monitor.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-mission"><div class="row"><div>
+<h3>Mission <span class="id muted">ARCH-mission</span></h3>
+<p>Accepts jobs, follows them and ends them.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/mission.md"><code>system/architecture/mission.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-application">Application</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-01"><code>SR-01</code></a> deliver to a station</li><li><a href="#r-SR-12"><code>SR-12</code></a> refuse jobs on a low battery</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-battery">Battery</a></li><li><a href="#a-ARCH-navigation">Navigation</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li><li><a href="#a-ARCH-scheduler">Scheduler</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Mission</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Navigation</code></li><li><code>BatteryLevel</code></li><li><code>SafeState</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.c"><code>src/application/mission.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.h"><code>src/application/mission.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-motor-driver"><div class="row"><div>
+<h3>Motor Driver <span class="id muted">ARCH-motor-driver</span></h3>
+<p>Sets the speed of both wheels.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/motor-driver.md"><code>system/architecture/motor-driver.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-drivers">Drivers</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-01"><code>SR-01</code></a> deliver to a station</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-board">Board</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>MotorControl</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Board</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/motor_driver.c"><code>src/drivers/motor_driver.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/motor_driver.h"><code>src/drivers/motor_driver.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-navigation"><div class="row"><div>
+<h3>Navigation <span class="id muted">ARCH-navigation</span></h3>
+<p>Drives to a position on the aisle.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/navigation.md"><code>system/architecture/navigation.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-application">Application</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-01"><code>SR-01</code></a> deliver to a station</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li><li><a href="#a-ARCH-health-monitor">Health Monitor</a></li><li><a href="#a-ARCH-odometry">Odometry</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-mission">Mission</a></li><li><a href="#a-ARCH-scheduler">Scheduler</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Navigation</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Position</code></li><li><code>DriveRequest</code></li><li><code>Heartbeat</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/navigation.c"><code>src/application/navigation.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/navigation.h"><code>src/application/navigation.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-obstacle-monitor"><div class="row"><div>
+<h3>Obstacle Monitor <span class="id muted">ARCH-obstacle-monitor</span></h3>
+<p>Watches the distance and the bumper, and lowers the allowed speed.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/obstacle-monitor.md"><code>system/architecture/obstacle-monitor.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-safety">Safety</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-05"><code>SR-05</code></a> stop for obstacles</li><li><a href="#r-SR-06"><code>SR-06</code></a> slow down near obstacles</li><li><a href="#r-SR-07"><code>SR-07</code></a> safe state on contact</li><li><a href="#r-SR-08"><code>SR-08</code></a> safe state on sensor loss</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-bumper">Bumper</a></li><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li><li><a href="#a-ARCH-range-sensor">Range Sensor</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-scheduler">Scheduler</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>ObstacleWatch</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>DriveRequest</code></li><li><code>SafeState</code></li><li><code>Distance</code></li><li><code>Contact</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.c"><code>src/safety/obstacle_monitor.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.h"><code>src/safety/obstacle_monitor.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-odometry"><div class="row"><div>
+<h3>Odometry <span class="id muted">ARCH-odometry</span></h3>
+<p>Measures the position by counting the turns of the wheels.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/odometry.md"><code>system/architecture/odometry.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-drivers">Drivers</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-04"><code>SR-04</code></a> know the position</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-board">Board</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-navigation">Navigation</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Position</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Board</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/odometry.c"><code>src/drivers/odometry.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/odometry.h"><code>src/drivers/odometry.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-protocol"><div class="row"><div>
+<h3>Protocol <span class="id muted">ARCH-protocol</span></h3>
+<p>Packs and unpacks messages, with a checksum.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/protocol.md"><code>system/architecture/protocol.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-communication">Communication</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-14"><code>SR-14</code></a> ignore damaged messages</li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Messages</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/protocol.c"><code>src/communication/protocol.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/protocol.h"><code>src/communication/protocol.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-range-sensor"><div class="row"><div>
+<h3>Range Sensor <span class="id muted">ARCH-range-sensor</span></h3>
+<p>Measures the distance to the next obstacle.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/range-sensor.md"><code>system/architecture/range-sensor.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-drivers">Drivers</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-05"><code>SR-05</code></a> stop for obstacles</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-board">Board</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Distance</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Board</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/range_sensor.c"><code>src/drivers/range_sensor.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/range_sensor.h"><code>src/drivers/range_sensor.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-remote-commands"><div class="row"><div>
+<h3>Remote Commands <span class="id muted">ARCH-remote-commands</span></h3>
+<p>Carries out the operator&#39;s commands and notices a lost connection.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/remote-commands.md"><code>system/architecture/remote-commands.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-communication">Communication</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-14"><code>SR-14</code></a> ignore damaged messages</li><li><a href="#r-SR-15"><code>SR-15</code></a> obey the operator&#39;s stop</li><li><a href="#r-SR-16"><code>SR-16</code></a> stop without a connection</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-board">Board</a></li><li><a href="#a-ARCH-mission">Mission</a></li><li><a href="#a-ARCH-protocol">Protocol</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-scheduler">Scheduler</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>RemoteCommands</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Messages</code></li><li><code>Board</code></li><li><code>Mission</code></li><li><code>SafeState</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c"><code>src/communication/remote_commands.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.h"><code>src/communication/remote_commands.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-safe-state"><div class="row"><div>
+<h3>Safe State <span class="id muted">ARCH-safe-state</span></h3>
+<p>Remembers that something is wrong, and why, until the operator resets it.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/safe-state.md"><code>system/architecture/safe-state.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-safety">Safety</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-09"><code>SR-09</code></a> no driving in the safe state</li><li><a href="#r-SR-10"><code>SR-10</code></a> leave the safe state on purpose</li><li><a href="#r-SR-18"><code>SR-18</code></a> report the cause of a stop</li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li><li><a href="#a-ARCH-health-monitor">Health Monitor</a></li><li><a href="#a-ARCH-mission">Mission</a></li><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li><li><a href="#a-ARCH-scheduler">Scheduler</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>SafeState</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/safe_state.c"><code>src/safety/safe_state.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/safe_state.h"><code>src/safety/safe_state.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-safety"><div class="row"><div>
+<h3>Safety <span class="id muted">ARCH-safety</span></h3>
+<p>Decides whether the robot may move, whatever the rest of the software wants.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/safety.md"><code>system/architecture/safety.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>subsystem</dd>
+<dt>Parts</dt><dd class="parts"><ul class="inline"><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li><li><a href="#a-ARCH-health-monitor">Health Monitor</a></li><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+</dl></div>
+<details class="picture"><summary>Diagram</summary><svg role="group" aria-label="The parts of Safety" width="1189" height="254" viewBox="0 0 1189 254">
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-drive-gate" data-names="DriveRequest"><title>Application uses Drive Gate: DriveRequest</title><path class="area" d="M179.8 89.8C196.8 89.8 196.8 56.8 213.8 56.8H318C335 56.8 335 38.8 352 38.8H506C523 38.8 523 31.1 540 31.1H634.2C651.2 31.1 651.2 21 668.2 21H717.2"/><path d="M179.8 89.8C196.8 89.8 196.8 56.8 213.8 56.8H318C335 56.8 335 38.8 352 38.8H506C523 38.8 523 31.1 540 31.1H634.2C651.2 31.1 651.2 21 668.2 21H717.2"/><path class="head" d="M717.2 21l-9 -4v8z"/><text x="429" y="42.8">DriveRequest</text></g>
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-health-monitor" data-names="Heartbeat"><title>Application uses Health Monitor: Heartbeat</title><path class="area" d="M179.8 117.8C196.8 117.8 196.8 133.3 213.8 133.3H318C335 133.3 335 140.8 352 140.8H506C523 140.8 523 130.9 540 130.9H634.2C651.2 130.9 651.2 118 668.2 118H700.6"/><path d="M179.8 117.8C196.8 117.8 196.8 133.3 213.8 133.3H318C335 133.3 335 140.8 352 140.8H506C523 140.8 523 130.9 540 130.9H634.2C651.2 130.9 651.2 118 668.2 118H700.6"/><path class="head" d="M700.6 118l-9 -4v8z"/><text x="429" y="144.8">Heartbeat</text></g>
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-obstacle-monitor" data-names="ObstacleWatch"><title>Application uses Obstacle Monitor: ObstacleWatch</title><path class="area" d="M179.8 103.8C196.8 103.8 196.8 100.3 213.8 100.3H318C335 100.3 335 89.8 352 89.8"/><path d="M179.8 103.8C196.8 103.8 196.8 100.3 213.8 100.3H318C335 100.3 335 89.8 352 89.8"/><path class="head" d="M352 89.8l-9 -4v8z"/><text x="265.9" y="104.3">ObstacleWatch</text></g>
+<g class="arrow" data-from="a-ARCH-application" data-to="a-ARCH-safe-state" data-names="SafeState"><title>Application uses Safe State: SafeState</title><path class="area" d="M179.8 131.8C196.8 131.8 196.8 152.8 213.8 152.8H318C335 152.8 335 166.8 352 166.8H506C523 166.8 523 177.9 540 177.9H634.2C651.2 177.9 651.2 189 668.2 189H870.3C887.3 189 887.3 188.1 904.3 188.1H1001.2C1018.2 188.1 1018.2 179.3 1035.2 179.3H1054.1"/><path d="M179.8 131.8C196.8 131.8 196.8 152.8 213.8 152.8H318C335 152.8 335 166.8 352 166.8H506C523 166.8 523 177.9 540 177.9H634.2C651.2 177.9 651.2 189 668.2 189H870.3C887.3 189 887.3 188.1 904.3 188.1H1001.2C1018.2 188.1 1018.2 179.3 1035.2 179.3H1054.1"/><path class="head" d="M1054.1 179.3l-9 -4v8z"/><text x="587.1" y="181.9">SafeState</text></g>
+<g class="arrow" data-from="a-ARCH-communication" data-to="a-ARCH-safe-state" data-names="SafeState"><title>Communication uses Safe State: SafeState</title><path class="area" d="M870.3 226C887.3 226 887.3 214.1 904.3 214.1H1001.2C1018.2 214.1 1018.2 193.3 1035.2 193.3H1054.1"/><path d="M870.3 226C887.3 226 887.3 214.1 904.3 214.1H1001.2C1018.2 214.1 1018.2 193.3 1035.2 193.3H1054.1"/><path class="head" d="M1054.1 193.3l-9 -4v8z"/><text x="952.7" y="218.1">SafeState</text></g>
+<g class="arrow" data-from="a-ARCH-drive-gate" data-to="a-ARCH-drivers" data-names="MotorControl"><title>Drive Gate uses Drivers: MotorControl</title><path class="area" d="M821.3 21H870.3C887.3 21 887.3 24.1 904.3 24.1H1001.2C1018.2 24.1 1018.2 36.1 1035.2 36.1"/><path d="M821.3 21H870.3C887.3 21 887.3 24.1 904.3 24.1H1001.2C1018.2 24.1 1018.2 36.1 1035.2 36.1"/><path class="head" d="M1035.2 36.1l-9 -4v8z"/><text x="952.7" y="28.1">MotorControl</text></g>
+<g class="arrow" data-from="a-ARCH-drive-gate" data-to="a-ARCH-safe-state" data-names="SafeState"><title>Drive Gate uses Safe State: SafeState</title><path class="area" d="M821.3 35H870.3C887.3 35 887.3 110.1 904.3 110.1H1001.2C1018.2 110.1 1018.2 137.3 1035.2 137.3H1054.1"/><path d="M821.3 35H870.3C887.3 35 887.3 110.1 904.3 110.1H1001.2C1018.2 110.1 1018.2 137.3 1035.2 137.3H1054.1"/><path class="head" d="M1054.1 137.3l-9 -4v8z"/><text x="952.7" y="114.1">SafeState</text></g>
+<g class="arrow" data-from="a-ARCH-health-monitor" data-to="a-ARCH-drivers" data-names="BatteryLevel"><title>Health Monitor uses Drivers: BatteryLevel</title><path class="area" d="M837.9 111H870.3C887.3 111 887.3 76.1 904.3 76.1H1001.2C1018.2 76.1 1018.2 64.1 1035.2 64.1"/><path d="M837.9 111H870.3C887.3 111 887.3 76.1 904.3 76.1H1001.2C1018.2 76.1 1018.2 64.1 1035.2 64.1"/><path class="head" d="M1035.2 64.1l-9 -4v8z"/><text x="952.7" y="80.1">BatteryLevel</text></g>
+<g class="arrow" data-from="a-ARCH-health-monitor" data-to="a-ARCH-safe-state" data-names="SafeState"><title>Health Monitor uses Safe State: SafeState</title><path class="area" d="M837.9 125H870.3C887.3 125 887.3 144.1 904.3 144.1H1001.2C1018.2 144.1 1018.2 151.3 1035.2 151.3H1054.1"/><path d="M837.9 125H870.3C887.3 125 887.3 144.1 904.3 144.1H1001.2C1018.2 144.1 1018.2 151.3 1035.2 151.3H1054.1"/><path class="head" d="M1054.1 151.3l-9 -4v8z"/><text x="952.7" y="148.1">SafeState</text></g>
+<g class="arrow" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-drive-gate" data-names="DriveRequest"><title>Obstacle Monitor uses Drive Gate: DriveRequest</title><path class="area" d="M506 75.8C523 75.8 523 57.1 540 57.1H634.2C651.2 57.1 651.2 35 668.2 35H717.2"/><path d="M506 75.8C523 75.8 523 57.1 540 57.1H634.2C651.2 57.1 651.2 35 668.2 35H717.2"/><path class="head" d="M717.2 35l-9 -4v8z"/><text x="587.1" y="61.1">DriveRequest</text></g>
+<g class="arrow" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-drivers" data-names="Contact, Distance"><title>Obstacle Monitor uses Drivers: Contact, Distance</title><path class="area" d="M506 89.8C523 89.8 523 83.1 540 83.1H634.2C651.2 83.1 651.2 73 668.2 73H870.3C887.3 73 887.3 50.1 904.3 50.1H1001.2H1035.2"/><path d="M506 89.8C523 89.8 523 83.1 540 83.1H634.2C651.2 83.1 651.2 73 668.2 73H870.3C887.3 73 887.3 50.1 904.3 50.1H1001.2H1035.2"/><path class="head" d="M1035.2 50.1l-9 -4v8z"/><text x="769.2" y="77">Contact, Distance</text></g>
+<g class="arrow" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-safe-state" data-names="SafeState"><title>Obstacle Monitor uses Safe State: SafeState</title><path class="area" d="M506 103.8C523 103.8 523 148.9 540 148.9H634.2C651.2 148.9 651.2 163 668.2 163H870.3C887.3 163 887.3 170.1 904.3 170.1H1001.2C1018.2 170.1 1018.2 165.3 1035.2 165.3H1054.1"/><path d="M506 103.8C523 103.8 523 148.9 540 148.9H634.2C651.2 148.9 651.2 163 668.2 163H870.3C887.3 163 887.3 170.1 904.3 170.1H1001.2C1018.2 170.1 1018.2 165.3 1035.2 165.3H1054.1"/><path class="head" d="M1054.1 165.3l-9 -4v8z"/><text x="769.2" y="167">SafeState</text></g>
+<a class="box parent" href="#a-ARCH-application"><title>Application, 3 parts</title><rect x="8" y="77.8" width="171.8" height="66" rx="4"/><text x="93.9" y="115.8">Application, 3 parts</text></a>
+<a class="box parent" href="#a-ARCH-communication"><title>Communication, 3 parts</title><rect x="668.2" y="206" width="202.1" height="40" rx="4"/><text x="769.2" y="231">Communication, 3 parts</text></a>
+<a class="box" href="#a-ARCH-drive-gate"><title>Drive Gate</title><rect x="717.2" y="8" width="104.1" height="40" rx="4"/><text x="769.2" y="33">Drive Gate</text></a>
+<a class="box parent" href="#a-ARCH-drivers"><title>Drivers, 6 parts</title><rect x="1035.2" y="24.1" width="145.5" height="52" rx="4"/><text x="1107.9" y="55.1">Drivers, 6 parts</text></a>
+<a class="box" href="#a-ARCH-health-monitor"><title>Health Monitor</title><rect x="700.6" y="98" width="137.3" height="40" rx="4"/><text x="769.2" y="123">Health Monitor</text></a>
+<a class="box" href="#a-ARCH-obstacle-monitor"><title>Obstacle Monitor</title><rect x="352" y="63.8" width="154.1" height="52" rx="4"/><text x="429" y="94.8">Obstacle Monitor</text></a>
+<a class="box" href="#a-ARCH-safe-state"><title>Safe State</title><rect x="1054.1" y="125.3" width="107.7" height="80" rx="4"/><text x="1107.9" y="170.3">Safe State</text></a>
+</svg></details></li>
+<li id="a-ARCH-scheduler"><div class="row"><div>
+<h3>Scheduler <span class="id muted">ARCH-scheduler</span></h3>
+<p>Runs every part of the robot once in 10 ms, always in the same order.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/scheduler.md"><code>system/architecture/scheduler.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-application">Application</a></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-board">Board</a></li><li><a href="#a-ARCH-drive-gate">Drive Gate</a></li><li><a href="#a-ARCH-health-monitor">Health Monitor</a></li><li><a href="#a-ARCH-mission">Mission</a></li><li><a href="#a-ARCH-navigation">Navigation</a></li><li><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></li><li><a href="#a-ARCH-remote-commands">Remote Commands</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li><li><a href="#a-ARCH-telemetry">Telemetry</a></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Mission</code></li><li><code>Navigation</code></li><li><code>DriveRequest</code></li><li><code>ObstacleWatch</code></li><li><code>Heartbeat</code></li><li><code>SafeState</code></li><li><code>RemoteCommands</code></li><li><code>Telemetry</code></li><li><code>Board</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c"><code>src/application/scheduler.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.h"><code>src/application/scheduler.h</code></a></li></ul></details></dd>
+</dl></div></li>
+<li id="a-ARCH-telemetry"><div class="row"><div>
+<h3>Telemetry <span class="id muted">ARCH-telemetry</span></h3>
+<p>Sends the status of the robot.</p>
+<p><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/system/architecture/telemetry.md"><code>system/architecture/telemetry.md</code></a></p>
+</div><dl class="facts">
+<dt>Level</dt><dd>component</dd>
+<dt>Part of</dt><dd class="parent"><a href="#a-ARCH-communication">Communication</a></dd>
+<dt>Satisfies</dt><dd><ul class="inline"><li><a href="#r-SR-17"><code>SR-17</code></a> report the status</li><li><a href="#r-SR-18"><code>SR-18</code></a> report the cause of a stop</li></ul></dd>
+<dt>May use</dt><dd><ul class="inline"><li><a href="#a-ARCH-battery">Battery</a></li><li><a href="#a-ARCH-board">Board</a></li><li><a href="#a-ARCH-mission">Mission</a></li><li><a href="#a-ARCH-odometry">Odometry</a></li><li><a href="#a-ARCH-protocol">Protocol</a></li><li><a href="#a-ARCH-safe-state">Safe State</a></li></ul></dd>
+<dt>Used by</dt><dd><ul class="inline"><li><a href="#a-ARCH-scheduler">Scheduler</a></li></ul></dd>
+<dt>Provides</dt><dd><ul class="inline"><li><code>Telemetry</code></li></ul></dd>
+<dt>Requires</dt><dd><ul class="inline"><li><code>Messages</code></li><li><code>Board</code></li><li><code>Mission</code></li><li><code>Position</code></li><li><code>BatteryLevel</code></li><li><code>SafeState</code></li></ul></dd>
+<dt>Code</dt><dd class="code"><details><summary>2 files</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/telemetry.c"><code>src/communication/telemetry.c</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/telemetry.h"><code>src/communication/telemetry.h</code></a></li></ul></details></dd>
+</dl></div></li>
+</ul>
+</section>
+<section id="connections" aria-labelledby="connections-title">
+<h2 id="connections-title">Connections</h2>
+<p class="muted">Which element uses which other one, as the architecture allows it, with the calls that Trellis found. It cannot see every call, for example those through function pointers.</p>
+<ul class="list">
+<li id="c-ARCH-battery+ARCH-board" data-from="a-ARCH-battery" data-to="a-ARCH-board">
+<h3><a href="#a-ARCH-battery">Battery</a> uses <a href="#a-ARCH-board">Board</a></h3>
+<p class="muted"><code>Board</code>, 1 call</p>
+<p><code>board_read</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/battery.c#L9"><code>src/drivers/battery.c:9</code></a></p>
+</li>
+<li id="c-ARCH-bumper+ARCH-board" data-from="a-ARCH-bumper" data-to="a-ARCH-board">
+<h3><a href="#a-ARCH-bumper">Bumper</a> uses <a href="#a-ARCH-board">Board</a></h3>
+<p class="muted"><code>Board</code>, 1 call</p>
+<p><code>board_read</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/bumper.c#L7"><code>src/drivers/bumper.c:7</code></a></p>
+</li>
+<li id="c-ARCH-drive-gate+ARCH-motor-driver" data-from="a-ARCH-drive-gate" data-to="a-ARCH-motor-driver">
+<h3><a href="#a-ARCH-drive-gate">Drive Gate</a> uses <a href="#a-ARCH-motor-driver">Motor Driver</a></h3>
+<p class="muted"><code>MotorControl</code>, 2 calls</p>
+<details><summary><code>motor_driver_set_speed</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/drive_gate.c#L18"><code>src/safety/drive_gate.c:18</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/drive_gate.c#L51"><code>src/safety/drive_gate.c:51</code></a></li></ul></details>
+</li>
+<li id="c-ARCH-drive-gate+ARCH-safe-state" data-from="a-ARCH-drive-gate" data-to="a-ARCH-safe-state">
+<h3><a href="#a-ARCH-drive-gate">Drive Gate</a> uses <a href="#a-ARCH-safe-state">Safe State</a></h3>
+<p class="muted"><code>SafeState</code>, 1 call</p>
+<p><code>safe_state_active</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/drive_gate.c#L41"><code>src/safety/drive_gate.c:41</code></a></p>
+</li>
+<li id="c-ARCH-health-monitor+ARCH-battery" data-from="a-ARCH-health-monitor" data-to="a-ARCH-battery">
+<h3><a href="#a-ARCH-health-monitor">Health Monitor</a> uses <a href="#a-ARCH-battery">Battery</a></h3>
+<p class="muted"><code>BatteryLevel</code>, 1 call</p>
+<p><code>battery_percent</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/health_monitor.c#L23"><code>src/safety/health_monitor.c:23</code></a></p>
+</li>
+<li id="c-ARCH-health-monitor+ARCH-safe-state" data-from="a-ARCH-health-monitor" data-to="a-ARCH-safe-state">
+<h3><a href="#a-ARCH-health-monitor">Health Monitor</a> uses <a href="#a-ARCH-safe-state">Safe State</a></h3>
+<p class="muted"><code>SafeState</code>, 2 calls</p>
+<details><summary><code>safe_state_report</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/health_monitor.c#L22"><code>src/safety/health_monitor.c:22</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/health_monitor.c#L23"><code>src/safety/health_monitor.c:23</code></a></li></ul></details>
+</li>
+<li id="c-ARCH-mission+ARCH-battery" data-from="a-ARCH-mission" data-to="a-ARCH-battery">
+<h3><a href="#a-ARCH-mission">Mission</a> uses <a href="#a-ARCH-battery">Battery</a></h3>
+<p class="muted"><code>BatteryLevel</code>, 1 call</p>
+<p><code>battery_percent</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.c#L23"><code>src/application/mission.c:23</code></a></p>
+</li>
+<li id="c-ARCH-mission+ARCH-navigation" data-from="a-ARCH-mission" data-to="a-ARCH-navigation">
+<h3><a href="#a-ARCH-mission">Mission</a> uses <a href="#a-ARCH-navigation">Navigation</a></h3>
+<p class="muted"><code>Navigation</code>, 4 calls</p>
+<details><summary><code>navigation_stop</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.c#L33"><code>src/application/mission.c:33</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.c#L50"><code>src/application/mission.c:50</code></a></li></ul></details>
+<p><code>navigation_arrived</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.c#L49"><code>src/application/mission.c:49</code></a></p>
+<p><code>navigation_go_to</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.c#L26"><code>src/application/mission.c:26</code></a></p>
+</li>
+<li id="c-ARCH-mission+ARCH-safe-state" data-from="a-ARCH-mission" data-to="a-ARCH-safe-state">
+<h3><a href="#a-ARCH-mission">Mission</a> uses <a href="#a-ARCH-safe-state">Safe State</a></h3>
+<p class="muted"><code>SafeState</code>, 2 calls</p>
+<details><summary><code>safe_state_active</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.c#L23"><code>src/application/mission.c:23</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/mission.c#L47"><code>src/application/mission.c:47</code></a></li></ul></details>
+</li>
+<li id="c-ARCH-motor-driver+ARCH-board" data-from="a-ARCH-motor-driver" data-to="a-ARCH-board">
+<h3><a href="#a-ARCH-motor-driver">Motor Driver</a> uses <a href="#a-ARCH-board">Board</a></h3>
+<p class="muted"><code>Board</code>, 2 calls</p>
+<details><summary><code>board_write</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/motor_driver.c#L7"><code>src/drivers/motor_driver.c:7</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/motor_driver.c#L8"><code>src/drivers/motor_driver.c:8</code></a></li></ul></details>
+</li>
+<li id="c-ARCH-navigation+ARCH-drive-gate" data-from="a-ARCH-navigation" data-to="a-ARCH-drive-gate">
+<h3><a href="#a-ARCH-navigation">Navigation</a> uses <a href="#a-ARCH-drive-gate">Drive Gate</a></h3>
+<p class="muted"><code>DriveRequest</code>, 2 calls</p>
+<details><summary><code>drive_gate_request</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/navigation.c#L54"><code>src/application/navigation.c:54</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/navigation.c#L56"><code>src/application/navigation.c:56</code></a></li></ul></details>
+</li>
+<li id="c-ARCH-navigation+ARCH-health-monitor" data-from="a-ARCH-navigation" data-to="a-ARCH-health-monitor">
+<h3><a href="#a-ARCH-navigation">Navigation</a> uses <a href="#a-ARCH-health-monitor">Health Monitor</a></h3>
+<p class="muted"><code>Heartbeat</code>, 1 call</p>
+<p><code>health_monitor_alive</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/navigation.c#L52"><code>src/application/navigation.c:52</code></a></p>
+</li>
+<li id="c-ARCH-navigation+ARCH-odometry" data-from="a-ARCH-navigation" data-to="a-ARCH-odometry">
+<h3><a href="#a-ARCH-navigation">Navigation</a> uses <a href="#a-ARCH-odometry">Odometry</a></h3>
+<p class="muted"><code>Position</code>, 1 call</p>
+<p><code>odometry_position_mm</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/navigation.c#L31"><code>src/application/navigation.c:31</code></a></p>
+</li>
+<li id="c-ARCH-obstacle-monitor+ARCH-bumper" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-bumper">
+<h3><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a> uses <a href="#a-ARCH-bumper">Bumper</a></h3>
+<p class="muted"><code>Contact</code>, 1 call</p>
+<p><code>bumper_pressed</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.c#L36"><code>src/safety/obstacle_monitor.c:36</code></a></p>
+</li>
+<li id="c-ARCH-obstacle-monitor+ARCH-drive-gate" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-drive-gate">
+<h3><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a> uses <a href="#a-ARCH-drive-gate">Drive Gate</a></h3>
+<p class="muted"><code>DriveRequest</code>, 3 calls</p>
+<details><summary><code>drive_gate_limit</code>, 3 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.c#L28"><code>src/safety/obstacle_monitor.c:28</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.c#L30"><code>src/safety/obstacle_monitor.c:30</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.c#L32"><code>src/safety/obstacle_monitor.c:32</code></a></li></ul></details>
+</li>
+<li id="c-ARCH-obstacle-monitor+ARCH-range-sensor" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-range-sensor">
+<h3><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a> uses <a href="#a-ARCH-range-sensor">Range Sensor</a></h3>
+<p class="muted"><code>Distance</code>, 1 call</p>
+<p><code>range_sensor_read</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.c#L25"><code>src/safety/obstacle_monitor.c:25</code></a></p>
+</li>
+<li id="c-ARCH-obstacle-monitor+ARCH-safe-state" data-from="a-ARCH-obstacle-monitor" data-to="a-ARCH-safe-state">
+<h3><a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a> uses <a href="#a-ARCH-safe-state">Safe State</a></h3>
+<p class="muted"><code>SafeState</code>, 2 calls</p>
+<details><summary><code>safe_state_report</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.c#L35"><code>src/safety/obstacle_monitor.c:35</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/safety/obstacle_monitor.c#L36"><code>src/safety/obstacle_monitor.c:36</code></a></li></ul></details>
+</li>
+<li id="c-ARCH-odometry+ARCH-board" data-from="a-ARCH-odometry" data-to="a-ARCH-board">
+<h3><a href="#a-ARCH-odometry">Odometry</a> uses <a href="#a-ARCH-board">Board</a></h3>
+<p class="muted"><code>Board</code>, 1 call</p>
+<p><code>board_read</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/odometry.c#L7"><code>src/drivers/odometry.c:7</code></a></p>
+</li>
+<li id="c-ARCH-range-sensor+ARCH-board" data-from="a-ARCH-range-sensor" data-to="a-ARCH-board">
+<h3><a href="#a-ARCH-range-sensor">Range Sensor</a> uses <a href="#a-ARCH-board">Board</a></h3>
+<p class="muted"><code>Board</code>, 2 calls</p>
+<details><summary><code>board_read</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/range_sensor.c#L7"><code>src/drivers/range_sensor.c:7</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/drivers/range_sensor.c#L10"><code>src/drivers/range_sensor.c:10</code></a></li></ul></details>
+</li>
+<li id="c-ARCH-remote-commands+ARCH-board" data-from="a-ARCH-remote-commands" data-to="a-ARCH-board">
+<h3><a href="#a-ARCH-remote-commands">Remote Commands</a> uses <a href="#a-ARCH-board">Board</a></h3>
+<p class="muted"><code>Board</code>, 1 call</p>
+<p><code>board_radio_read</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L44"><code>src/communication/remote_commands.c:44</code></a></p>
+</li>
+<li id="c-ARCH-remote-commands+ARCH-mission" data-from="a-ARCH-remote-commands" data-to="a-ARCH-mission">
+<h3><a href="#a-ARCH-remote-commands">Remote Commands</a> uses <a href="#a-ARCH-mission">Mission</a></h3>
+<p class="muted"><code>Mission</code>, 4 calls</p>
+<details><summary><code>mission_cancel</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L26"><code>src/communication/remote_commands.c:26</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L52"><code>src/communication/remote_commands.c:52</code></a></li></ul></details>
+<p><code>mission_go_to</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L23"><code>src/communication/remote_commands.c:23</code></a></p>
+<p><code>mission_state</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L51"><code>src/communication/remote_commands.c:51</code></a></p>
+</li>
+<li id="c-ARCH-remote-commands+ARCH-protocol" data-from="a-ARCH-remote-commands" data-to="a-ARCH-protocol">
+<h3><a href="#a-ARCH-remote-commands">Remote Commands</a> uses <a href="#a-ARCH-protocol">Protocol</a></h3>
+<p class="muted"><code>Messages</code>, 2 calls</p>
+<p><code>protocol_next</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L46"><code>src/communication/remote_commands.c:46</code></a></p>
+<p><code>protocol_take</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L45"><code>src/communication/remote_commands.c:45</code></a></p>
+</li>
+<li id="c-ARCH-remote-commands+ARCH-safe-state" data-from="a-ARCH-remote-commands" data-to="a-ARCH-safe-state">
+<h3><a href="#a-ARCH-remote-commands">Remote Commands</a> uses <a href="#a-ARCH-safe-state">Safe State</a></h3>
+<p class="muted"><code>SafeState</code>, 3 calls</p>
+<details><summary><code>safe_state_report</code>, 2 calls</summary><ul><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L27"><code>src/communication/remote_commands.c:27</code></a></li><li><a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L29"><code>src/communication/remote_commands.c:29</code></a></li></ul></details>
+<p><code>safe_state_reset</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/remote_commands.c#L32"><code>src/communication/remote_commands.c:32</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-board" data-from="a-ARCH-scheduler" data-to="a-ARCH-board">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-board">Board</a></h3>
+<p class="muted"><code>Board</code>, 1 call</p>
+<p><code>board_time_ms</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L30"><code>src/application/scheduler.c:30</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-drive-gate" data-from="a-ARCH-scheduler" data-to="a-ARCH-drive-gate">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-drive-gate">Drive Gate</a></h3>
+<p class="muted"><code>DriveRequest</code>, 2 calls</p>
+<p><code>drive_gate_run</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L39"><code>src/application/scheduler.c:39</code></a></p>
+<p><code>drive_gate_start</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L19"><code>src/application/scheduler.c:19</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-health-monitor" data-from="a-ARCH-scheduler" data-to="a-ARCH-health-monitor">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-health-monitor">Health Monitor</a></h3>
+<p class="muted"><code>Heartbeat</code>, 2 calls</p>
+<p><code>health_monitor_run</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L38"><code>src/application/scheduler.c:38</code></a></p>
+<p><code>health_monitor_start</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L21"><code>src/application/scheduler.c:21</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-mission" data-from="a-ARCH-scheduler" data-to="a-ARCH-mission">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-mission">Mission</a></h3>
+<p class="muted"><code>Mission</code>, 2 calls</p>
+<p><code>mission_run</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L32"><code>src/application/scheduler.c:32</code></a></p>
+<p><code>mission_start</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L23"><code>src/application/scheduler.c:23</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-navigation" data-from="a-ARCH-scheduler" data-to="a-ARCH-navigation">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-navigation">Navigation</a></h3>
+<p class="muted"><code>Navigation</code>, 2 calls</p>
+<p><code>navigation_run</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L34"><code>src/application/scheduler.c:34</code></a></p>
+<p><code>navigation_start</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L22"><code>src/application/scheduler.c:22</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-obstacle-monitor" data-from="a-ARCH-scheduler" data-to="a-ARCH-obstacle-monitor">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-obstacle-monitor">Obstacle Monitor</a></h3>
+<p class="muted"><code>ObstacleWatch</code>, 2 calls</p>
+<p><code>obstacle_monitor_run</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L37"><code>src/application/scheduler.c:37</code></a></p>
+<p><code>obstacle_monitor_start</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L20"><code>src/application/scheduler.c:20</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-remote-commands" data-from="a-ARCH-scheduler" data-to="a-ARCH-remote-commands">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-remote-commands">Remote Commands</a></h3>
+<p class="muted"><code>RemoteCommands</code>, 2 calls</p>
+<p><code>remote_commands_run</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L31"><code>src/application/scheduler.c:31</code></a></p>
+<p><code>remote_commands_start</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L24"><code>src/application/scheduler.c:24</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-safe-state" data-from="a-ARCH-scheduler" data-to="a-ARCH-safe-state">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-safe-state">Safe State</a></h3>
+<p class="muted"><code>SafeState</code>, 1 call</p>
+<p><code>safe_state_start</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L18"><code>src/application/scheduler.c:18</code></a></p>
+</li>
+<li id="c-ARCH-scheduler+ARCH-telemetry" data-from="a-ARCH-scheduler" data-to="a-ARCH-telemetry">
+<h3><a href="#a-ARCH-scheduler">Scheduler</a> uses <a href="#a-ARCH-telemetry">Telemetry</a></h3>
+<p class="muted"><code>Telemetry</code>, 2 calls</p>
+<p><code>telemetry_run</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L40"><code>src/application/scheduler.c:40</code></a></p>
+<p><code>telemetry_start</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/application/scheduler.c#L25"><code>src/application/scheduler.c:25</code></a></p>
+</li>
+<li id="c-ARCH-telemetry+ARCH-battery" data-from="a-ARCH-telemetry" data-to="a-ARCH-battery">
+<h3><a href="#a-ARCH-telemetry">Telemetry</a> uses <a href="#a-ARCH-battery">Battery</a></h3>
+<p class="muted"><code>BatteryLevel</code>, 1 call</p>
+<p><code>battery_percent</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/telemetry.c#L27"><code>src/communication/telemetry.c:27</code></a></p>
+</li>
+<li id="c-ARCH-telemetry+ARCH-board" data-from="a-ARCH-telemetry" data-to="a-ARCH-board">
+<h3><a href="#a-ARCH-telemetry">Telemetry</a> uses <a href="#a-ARCH-board">Board</a></h3>
+<p class="muted"><code>Board</code>, 1 call</p>
+<p><code>board_radio_write</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/telemetry.c#L34"><code>src/communication/telemetry.c:34</code></a></p>
+</li>
+<li id="c-ARCH-telemetry+ARCH-mission" data-from="a-ARCH-telemetry" data-to="a-ARCH-mission">
+<h3><a href="#a-ARCH-telemetry">Telemetry</a> uses <a href="#a-ARCH-mission">Mission</a></h3>
+<p class="muted"><code>Mission</code>, 1 call</p>
+<p><code>mission_state</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/telemetry.c#L28"><code>src/communication/telemetry.c:28</code></a></p>
+</li>
+<li id="c-ARCH-telemetry+ARCH-odometry" data-from="a-ARCH-telemetry" data-to="a-ARCH-odometry">
+<h3><a href="#a-ARCH-telemetry">Telemetry</a> uses <a href="#a-ARCH-odometry">Odometry</a></h3>
+<p class="muted"><code>Position</code>, 1 call</p>
+<p><code>odometry_position_mm</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/telemetry.c#L26"><code>src/communication/telemetry.c:26</code></a></p>
+</li>
+<li id="c-ARCH-telemetry+ARCH-protocol" data-from="a-ARCH-telemetry" data-to="a-ARCH-protocol">
+<h3><a href="#a-ARCH-telemetry">Telemetry</a> uses <a href="#a-ARCH-protocol">Protocol</a></h3>
+<p class="muted"><code>Messages</code>, 1 call</p>
+<p><code>protocol_pack</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/telemetry.c#L31"><code>src/communication/telemetry.c:31</code></a></p>
+</li>
+<li id="c-ARCH-telemetry+ARCH-safe-state" data-from="a-ARCH-telemetry" data-to="a-ARCH-safe-state">
+<h3><a href="#a-ARCH-telemetry">Telemetry</a> uses <a href="#a-ARCH-safe-state">Safe State</a></h3>
+<p class="muted"><code>SafeState</code>, 1 call</p>
+<p><code>safe_state_cause</code> at <a href="https://github.com/mxmlpl/trellis-demo-robot/blob/main/src/communication/telemetry.c#L29"><code>src/communication/telemetry.c:29</code></a></p>
+</li>
+</ul>
+</section>
+<section id="drift" aria-labelledby="drift-title">
+<h2 id="drift-title">Drift</h2>
+<p class="muted">Connections that the code uses but the architecture does not allow. Either the code has to change, or the architecture.</p>
+<p>None: the code only uses what the architecture allows.</p>
+<ul class="list" hidden>
+</ul>
+</section>
+<section id="warnings" aria-labelledby="warnings-title">
+<h2 id="warnings-title">Warnings</h2>
+<p class="muted">Calls that may be drift, but that Trellis could not read for certain, and tests without a clear result of requirements that another test proves. They do not fail the check.</p>
+<p>None.</p>
+<ul class="list" hidden>
+</ul>
+</section>
+</main>
+<footer class="muted">This page shows one state of the project and does not update itself.</footer>
+<script>"use strict";
+const form = document.querySelector("nav form");
+const search = form.querySelector("[type=search]");
+const problems = form.querySelector("[type=checkbox]");
+const found = document.getElementById("found");
+const items = [...document.querySelectorAll(".list > li")];
+let texts;
+
+// An entry's own diagram repeats the names of its neighbours.
+function textOf(item) {
+  const parts = [...item.children].filter((part) => !part.matches(".picture"));
+  return parts.map((part) => part.textContent).join(" ").toLowerCase();
+}
+
+function filter() {
+  const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length && !texts) texts = items.map(textOf);
+  let shown = 0;
+  items.forEach((item, index) => {
+    const show =
+      (!problems.checked || item.dataset.problem !== undefined) &&
+      words.every((word) => texts[index].includes(word));
+    if (item.hidden === show) item.hidden = !show;
+    if (show) shown += 1;
+  });
+  const filtered = words.length || problems.checked;
+  found.textContent = filtered ? `${shown} of ${items.length} shown` : "";
+}
+
+// A link may lead to an entry that the filter hides.
+function reveal(event) {
+  const link = event.target.closest('a[href^="#"]');
+  const target = link && document.getElementById(link.getAttribute("href").slice(1));
+  if (target && target.closest("[hidden]")) {
+    form.reset();
+    filter();
+  }
+}
+
+form.hidden = false;
+form.addEventListener("input", filter);
+form.addEventListener("submit", (event) => event.preventDefault());
+document.addEventListener("click", reveal);
+filter();
+
+const entry = (id) => document.getElementById(id);
+const title = (id) => entry(id).querySelector("h3").firstChild.textContent.trim();
+const make = (tag, ...content) => {
+  const node = document.createElement(tag);
+  node.append(...content);
+  return node;
+};
+const copies = (nodes) => [...nodes].map((node) => node.cloneNode(true));
+const list = (name, items) => {
+  const lines = items.map((item) => (item.tagName === "LI" ? item : make("li", item)));
+  return [make("h4", name), make("ul", ...(lines.length ? lines : [make("li", "None")]))];
+};
+
+// What a panel shows is on the page already, so it cannot say anything else.
+const satisfied = (id) =>
+  [...entry(id).querySelectorAll('.facts a[href^="#r-"]')].map((link) => link.getAttribute("href").slice(1));
+const requirement = (id) => {
+  const from = entry(id);
+  const link = make("a", from.querySelector(".id").cloneNode(true));
+  link.href = `#${id}`;
+  const text = from.querySelector(".text").cloneNode(true);
+  return make("li", link, " ", text.textContent.trim() ? text : `${from.querySelector("h3").lastChild.textContent}`);
+};
+
+// An element, what it satisfies, and its tests and code.
+function describe(id, heading, details, more) {
+  const [head, ...about] = copies(entry(id).querySelector(".row > div").children);
+  const requirements = satisfied(id);
+  const tests = new Map();
+  for (const requirement of requirements) {
+    for (const test of entry(requirement).querySelectorAll(".tests li")) tests.set(test.textContent, test);
+  }
+  // A single file is no list.
+  const code = entry(id).querySelector(".code");
+  const several = code ? code.querySelectorAll("li") : [];
+  const files = code && !several.length ? code.children : several;
+  const parts = copies(entry(id).querySelectorAll(".parts li"));
+  heading.replaceChildren(head);
+  details.replaceChildren(
+    ...about,
+    ...more,
+    ...list("Satisfies", requirements.map(requirement)),
+    ...list("Verified by", copies(tests.values())),
+    ...(parts.length ? list("Parts", parts) : list("Implemented by", copies(files))),
+  );
+}
+
+// Whole entries of the page. One arrow can stand for several.
+function entries(ids, heading, details) {
+  const [[head, ...about], ...others] = ids.split(" ").map((id) => copies(entry(id).children));
+  heading.replaceChildren(head);
+  details.replaceChildren(...about, ...others.flat());
+}
+
+function mark(place, node) {
+  for (const old of place.querySelectorAll(".selected")) {
+    old.classList.remove("selected");
+    old.removeAttribute("aria-current");
+  }
+  if (!node) return;
+  node.classList.add("selected");
+  node.setAttribute("aria-current", "true");
+}
+
+// Arrows can be reached and pressed like buttons.
+function prepare(place) {
+  for (const arrow of place.querySelectorAll(".arrow")) {
+    arrow.setAttribute("tabindex", "0");
+    arrow.setAttribute("role", "button");
+    arrow.setAttribute("aria-label", arrow.querySelector("title").textContent);
+  }
+}
+
+const isPress = (event) => event.target.matches(".arrow") && (event.key === "Enter" || event.key === " ");
+
+const diagram = document.getElementById("diagram");
+if (diagram) {
+  const stage = diagram.querySelector(".stage");
+  const chooser = diagram.querySelector("select");
+  const [heading, details] = document.getElementById("panel").children;
+  const up = diagram.querySelector("[data-up]");
+  // Whether elements have parts. A click then selects, and a button opens.
+  const levels = diagram.dataset.start !== undefined;
+  const drift = diagram.dataset.start === "drift";
+  let current = drift ? "" : diagram.dataset.start;
+  let scale = 1;
+
+  const picture = (id) => entry(id).querySelector(".picture svg");
+  const parent = (id) => {
+    const link = entry(id).querySelector(".parent a");
+    return link && link.getAttribute("href").slice(1);
+  };
+
+  function showElement(id) {
+    const more = [];
+    if (levels && id !== current && picture(id)) {
+      const hasParts = entry(id).querySelector(".parts");
+      const button = make("button", hasParts ? "Show its parts" : "Show its connections");
+      button.type = "button";
+      button.addEventListener("click", () => {
+        showPicture(id);
+        (box(id) || chooser).focus({ preventScroll: true });
+      });
+      more.push(button);
+    }
+    describe(id, heading, details, more);
+  }
+
+  function showArrow({ from, to, names, back, drift: drifts }) {
+    if (drifts) return entries(drifts, heading, details);
+    const other = satisfied(to);
+    const shared = satisfied(from).filter((id) => other.includes(id));
+    heading.replaceChildren(make("h3", `${title(from)} → ${title(to)}`));
+    details.replaceChildren(
+      ...list(`${title(from)} requires`, [make("code", names)]),
+      ...(back === undefined ? [] : list(`${title(to)} requires`, [make("code", back)])),
+      ...list("Both satisfy", shared.map(requirement)),
+      make("p", "Nobody declared which requirement an interface carries."),
+    );
+    details.lastChild.className = "muted";
+  }
+
+  function select(node) {
+    mark(stage, node);
+    if (node.matches(".arrow")) showArrow(node.dataset);
+    else showElement(node.getAttribute("href").slice(1));
+    details.parentNode.scrollTop = 0;
+  }
+
+  const box = (id) => [...stage.querySelectorAll("a.box")].find((node) => node.getAttribute("href") === `#${id}`);
+
+  function zoom() {
+    const svg = stage.querySelector("svg");
+    const { width, height } = svg.viewBox.baseVal;
+    svg.setAttribute("width", width * scale);
+    svg.setAttribute("height", height * scale);
+  }
+
+  // A new picture fits into its place, but stays readable.
+  function start() {
+    const svg = stage.querySelector("svg");
+    scale = Math.min(1, Math.max(0.6, (stage.clientWidth - 16) / svg.viewBox.baseVal.width));
+    zoom();
+    prepare(stage);
+  }
+
+  // The next picture further up, if there is one.
+  function above(id) {
+    if (!id) return undefined;
+    let next = parent(id);
+    while (next && !picture(next)) next = parent(next);
+    return next || (diagram.dataset.start === "" ? "" : undefined);
+  }
+
+  function goUp() {
+    const to = above(current);
+    let selected = current;
+    while (parent(selected) && parent(selected) !== to) selected = parent(selected);
+    showPicture(to, selected);
+    (up.hidden ? chooser : up).focus();
+  }
+
+  const whole = [...stage.childNodes];
+  function showPicture(id, selected = id) {
+    current = id;
+    if (chooser) chooser.value = id;
+    if (up) up.hidden = above(id) === undefined;
+    stage.replaceChildren(...(id ? [picture(id).cloneNode(true)] : whole));
+    start();
+    const node = selected ? box(selected) : stage.querySelector(levels && !drift ? ".box" : ".arrow");
+    stage.scrollTo(0, 0);
+    // An element with parts is not in its own picture.
+    if (!node) return showElement(id);
+    select(node);
+    // Its middle goes to the middle, as far as there is something to scroll.
+    const { left, top } = stage.getBoundingClientRect();
+    const place = stage.querySelector(".selected").getBoundingClientRect();
+    stage.scrollTo(
+      place.left + place.width / 2 - left - stage.clientWidth / 2,
+      place.top + place.height / 2 - top - stage.clientHeight / 2,
+    );
+  }
+
+  diagram.addEventListener("click", (event) => {
+    const zoomed = event.target.closest("[data-zoom]");
+    if (zoomed) {
+      scale = Math.min(3, Math.max(0.2, scale * 1.25 ** Number(zoomed.dataset.zoom)));
+      zoom();
+    }
+    const node = event.target.closest("a.box, .arrow");
+    if (!node || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const id = node.matches("a") && node.getAttribute("href").slice(1);
+    if (chooser && !levels && id && chooser.value !== id) {
+      showPicture(id);
+      box(id).focus({ preventScroll: true });
+    } else select(node);
+  });
+  stage.addEventListener("keydown", (event) => {
+    if (isPress(event)) {
+      event.preventDefault();
+      select(event.target);
+    }
+  });
+
+  diagram.classList.add("on");
+  details.parentNode.hidden = false;
+  diagram.querySelector(".tools").hidden = false;
+  if (up) up.addEventListener("click", goUp);
+  if (chooser) chooser.addEventListener("change", () => showPicture(chooser.value));
+  if (levels) {
+    showPicture(whole.length || !chooser ? current : chooser.value);
+  } else if (chooser) {
+    showPicture(chooser.value);
+  } else {
+    start();
+    select(stage.querySelector("a.box"));
+  }
+}
+
+const whole = document.getElementById("whole");
+if (whole) {
+  const canvas = whole.querySelector(".canvas");
+  const svg = canvas.querySelector("svg");
+  const [heading, details] = whole.querySelector(".panel").children;
+  const { width, height } = svg.viewBox.baseVal;
+  const target = (node) => node.getAttribute("href").slice(1);
+  const ids = (node) => (node.dataset.connections || node.dataset.drift || "").split(" ").filter(Boolean);
+  const boxes = new Map([...svg.querySelectorAll("a.box")].map((node) => [target(node), node]));
+  const arrows = [...svg.querySelectorAll(".arrow")];
+  const unclear = [...svg.querySelectorAll(".unclear")];
+  const links = [...document.querySelectorAll("#connections .list > li, #drift .list > li")];
+  const ends = (link) => [link.dataset.from, ...link.dataset.to.split(" ")];
+  let scale = 1;
+
+  const parents = new Map();
+  for (const id of boxes.keys()) {
+    const link = entry(id).querySelector(".parent a");
+    if (link) parents.set(id, target(link));
+  }
+  const withParents = (id) => {
+    const all = [];
+    for (let next = id; next; next = parents.get(next)) all.push(next);
+    return all;
+  };
+
+  // Keeps the place at `x` and `y`, which is the middle if not given.
+  function zoom(to, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
+    const next = Math.min(3, Math.max(0.05, to));
+    const before = svg.getBoundingClientRect();
+    const { left, top } = canvas.getBoundingClientRect();
+    const [across, down] = [(left + x - before.left) / scale, (top + y - before.top) / scale];
+    scale = next;
+    svg.setAttribute("width", width * scale);
+    svg.setAttribute("height", height * scale);
+    const after = svg.getBoundingClientRect();
+    canvas.scrollBy(after.left + across * scale - left - x, after.top + down * scale - top - y);
+  }
+
+  // The place is as high as the picture needs, with room for the details.
+  function fit() {
+    const wide = Math.min(1, (canvas.clientWidth - 18) / width);
+    canvas.style.height = `${Math.max(height * wide + 18, 352)}px`;
+    zoom(Math.min(wide, (canvas.clientHeight - 18) / height));
+  }
+
+  // Lights up these connections and everything at their ends.
+  function light(shown, more) {
+    const near = new Set([...more, ...shown.flatMap(ends)].flatMap(withParents));
+    const lit = new Set(shown.map((link) => link.id));
+    const isLit = (node) => ids(node).some((id) => lit.has(id));
+    for (const [id, node] of boxes) node.classList.toggle("lit", near.has(id));
+    for (const node of [...arrows, ...unclear]) node.classList.toggle("lit", isLit(node));
+    svg.classList.add("focus");
+  }
+
+  function clear() {
+    svg.classList.remove("focus");
+    mark(svg);
+    heading.replaceChildren(make("h3", "Click a block or an arrow"));
+    details.replaceChildren(make("p", "A block shows its requirements, tests and code. An arrow shows the calls behind it."));
+  }
+
+  function showElement(id) {
+    const inside = [...boxes.keys()].filter((other) => withParents(other).includes(id));
+    const has = (other) => inside.includes(other);
+    // Those between its own parts are lit as well, but not listed.
+    const own = links.filter((link) => ends(link).some(has));
+    light(own, inside);
+    const line = (link) => {
+      const name = make("a", link.querySelector("h3").textContent.trim());
+      name.href = `#${link.id}`;
+      return make("li", name, " ", link.querySelector(".muted").cloneNode(true));
+    };
+    const outgoing = own.filter((link) => has(link.dataset.from) && !ends(link).every(has));
+    const incoming = own.filter((link) => !has(link.dataset.from));
+    describe(id, heading, details, [
+      ...list("Uses", outgoing.map(line)),
+      ...list("Used by", incoming.map(line)),
+    ]);
+  }
+
+  function select(node) {
+    mark(svg, node);
+    if (node.matches("a.box")) showElement(target(node));
+    else {
+      const all = ids(node);
+      light(all.map(entry), []);
+      entries(all.join(" "), heading, details);
+      if (all.length > 1) details.prepend(...heading.children);
+      if (all.length > 1) heading.replaceChildren(make("h3", node.querySelector("title").textContent));
+    }
+    details.parentNode.scrollTop = 0;
+  }
+
+  // Dragging moves the picture. The click at its end selects nothing.
+  let drag;
+  let hasMoved = false;
+  canvas.addEventListener("pointerdown", (event) => {
+    hasMoved = false;
+    if (event.button === 0 && event.pointerType === "mouse") {
+      drag = { x: event.clientX, y: event.clientY, left: canvas.scrollLeft, top: canvas.scrollTop };
+    }
+  });
+  addEventListener("pointermove", (event) => {
+    if (!drag) return;
+    const [x, y] = [event.clientX - drag.x, event.clientY - drag.y];
+    if (!hasMoved && Math.hypot(x, y) < 4) return;
+    hasMoved = true;
+    canvas.classList.add("dragged");
+    canvas.scrollTo(drag.left - x, drag.top - y);
+  });
+  for (const end of ["pointerup", "pointercancel"]) {
+    addEventListener(end, () => {
+      drag = undefined;
+      canvas.classList.remove("dragged");
+    });
+  }
+  canvas.addEventListener("dragstart", (event) => event.preventDefault());
+  canvas.addEventListener("wheel", (event) => {
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const { left, top } = canvas.getBoundingClientRect();
+    zoom(scale * Math.exp(-event.deltaY / 300), event.clientX - left, event.clientY - top);
+  }, { passive: false });
+  canvas.addEventListener("click", (event) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (hasMoved) return;
+    const node = event.target.closest(".box, .arrow");
+    if (node) select(node);
+    else clear();
+  });
+  canvas.addEventListener("keydown", (event) => {
+    // Keys also lead to clicks, but never move the picture.
+    hasMoved = false;
+    if (event.key === "Escape") clear();
+    if (!isPress(event)) return;
+    event.preventDefault();
+    select(event.target);
+  });
+
+  whole.querySelector("[data-fit]").addEventListener("click", fit);
+  for (const button of whole.querySelectorAll("[data-zoom]")) {
+    button.addEventListener("click", () => zoom(scale * 1.25 ** Number(button.dataset.zoom)));
+  }
+  const full = whole.querySelector("[data-full]");
+  full.hidden = !document.fullscreenEnabled;
+  full.addEventListener("click", () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else whole.requestFullscreen();
+  });
+  document.addEventListener("fullscreenchange", () => {
+    full.textContent = document.fullscreenElement ? "Leave full screen" : "Full screen";
+    fit();
+  });
+  // Links lead to places that full screen hides.
+  details.parentNode.addEventListener("click", (event) => {
+    if (document.fullscreenElement && event.target.closest('a[href^="#"]')) document.exitFullscreen();
+  });
+
+  // The search also marks the blocks with these words in their name or ID.
+  form.addEventListener("input", () => {
+    const words = search.value.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const [id, node] of boxes) {
+      const name = entry(id).querySelector("h3").textContent.toLowerCase();
+      node.classList.toggle("found", words.length > 0 && words.every((word) => name.includes(word)));
+    }
+  });
+  // `reveal` empties the search.
+  form.addEventListener("reset", () => boxes.forEach((node) => node.classList.remove("found")));
+
+  whole.classList.add("on");
+  whole.querySelector(".tools").hidden = false;
+  details.parentNode.hidden = false;
+  prepare(svg);
+  clear();
+  fit();
+}
+</script>
+</body>
+</html>

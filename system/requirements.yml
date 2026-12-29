@@ -1,0 +1,82 @@
+# What the robot has to do. Every requirement needs an architecture element that
+# satisfies it and a test that has passed.
+
+# Driving
+- id: SR-01
+  title: deliver to a station
+  text: The robot shall drive to the station named in a command and stop within 50 mm of it.
+  level: system
+- id: SR-02
+  title: limit the speed
+  text: The robot shall never drive faster than 1200 mm/s.
+  level: system
+- id: SR-03
+  title: accelerate gently
+  text: The robot shall not speed up by more than 800 mm/s per second, so that the load stays in place.
+  level: system
+- id: SR-04
+  title: know the position
+  text: The robot shall measure its position with an error below 1 % of the distance driven.
+  level: component
+
+# Safety
+- id: SR-05
+  title: stop for obstacles
+  text: The robot shall stop its motors within 200 ms of an obstacle coming closer than 500 mm.
+  level: system
+- id: SR-06
+  title: slow down near obstacles
+  text: The robot shall drive at most 300 mm/s while an obstacle is closer than 1500 mm.
+  level: system
+- id: SR-07
+  title: safe state on contact
+  text: The robot shall enter the safe state when its bumper is pressed.
+  level: system
+- id: SR-08
+  title: safe state on sensor loss
+  text: The robot shall enter the safe state when the range sensor has had no valid value for more than 100 ms.
+  level: system
+- id: SR-09
+  title: no driving in the safe state
+  text: The robot shall keep its motors stopped as long as it is in the safe state.
+  level: system
+- id: SR-10
+  title: leave the safe state on purpose
+  text: The robot shall leave the safe state only on a reset command, and only when the cause is gone.
+  level: system
+- id: SR-11
+  title: notice a stalled navigation
+  text: The robot shall enter the safe state when the navigation has not run for more than 100 ms.
+  level: component
+
+# Battery
+- id: SR-12
+  title: refuse jobs on a low battery
+  text: The robot shall refuse new jobs while its battery is below 20 %.
+  level: system
+- id: SR-13
+  title: safe state on an empty battery
+  text: The robot shall enter the safe state when its battery is below 5 %.
+  level: system
+
+# Radio
+- id: SR-14
+  title: ignore damaged messages
+  text: The robot shall ignore messages with a wrong checksum.
+  level: component
+- id: SR-15
+  title: obey the operator's stop
+  text: The robot shall enter the safe state on a stop command.
+  level: system
+- id: SR-16
+  title: stop without a connection
+  text: The robot shall end its job when it has received no valid message for more than 2 s.
+  level: system
+- id: SR-17
+  title: report the status
+  text: The robot shall send its position, battery level and job state every 500 ms.
+  level: system
+- id: SR-18
+  title: report the cause of a stop
+  text: The robot shall name the cause of the safe state in its status.
+  level: system

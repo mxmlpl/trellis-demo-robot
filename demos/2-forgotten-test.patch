@@ -1,0 +1,28 @@
+diff --git a/system/architecture/drive-gate.md b/system/architecture/drive-gate.md
+index f7a43dd..7ebc2b4 100644
+--- a/system/architecture/drive-gate.md
++++ b/system/architecture/drive-gate.md
+@@ -2,7 +2,7 @@
+ id: ARCH-drive-gate
+ level: component
+ part_of: ARCH-safety
+-satisfies: [SR-02, SR-03, SR-05, SR-06, SR-09]
++satisfies: [SR-02, SR-03, SR-05, SR-06, SR-09, SR-19]
+ implemented_by: [src/safety/drive_gate.*]
+ interfaces:
+   provides: [DriveRequest]
+diff --git a/system/requirements.yml b/system/requirements.yml
+index 36ea5af..1e484fb 100644
+--- a/system/requirements.yml
++++ b/system/requirements.yml
+@@ -48,6 +48,10 @@
+   title: notice a stalled navigation
+   text: The robot shall enter the safe state when the navigation has not run for more than 100 ms.
+   level: component
++- id: SR-19
++  title: creep in a narrow aisle
++  text: The robot shall drive at most 600 mm/s when a command says that the aisle is narrow.
++  level: system
+ 
+ # Battery
+ - id: SR-12

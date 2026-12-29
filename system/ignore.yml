@@ -1,0 +1,3 @@
+# Not part of the robot: the simulated warehouse and the tests.
+- sim/**
+- test/**

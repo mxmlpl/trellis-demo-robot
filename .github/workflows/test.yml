@@ -1,0 +1,37 @@
+name: Test
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      CFLAGS: -O1 -g -Werror -fsanitize=address,undefined -fno-sanitize-recover=all
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run the robot's tests
+        run: make test
+      - name: Drive through the warehouse
+        run: make run
+      - name: Change 1 passes every test, and hits the person
+        run: |
+          git apply demos/1-drive-by-hand.patch
+          make test
+          make build/by_hand
+          ./build/by_hand > build/by_hand.txt || true
+          cat build/by_hand.txt
+          grep "The robot has hit the person" build/by_hand.txt
+          git apply -R demos/1-drive-by-hand.patch
+      - name: Change 2 passes every test
+        run: |
+          git apply demos/2-forgotten-test.patch
+          make test
