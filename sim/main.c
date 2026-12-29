@@ -6,7 +6,9 @@
 #include "../src/safety/safe_state.h"
 #include "world.h"
 
-enum { WIDTH = 41, MM_PER_SIGN = 200 };
+enum { WIDTH = 41 };
+
+static const double mm_per_sign = 200;
 
 static const char *const jobs[] = {"waiting", "driving", "arrived"};
 static const char *const causes[] = {
@@ -15,7 +17,7 @@ static const char *const causes[] = {
 
 static void put(char *aisle, double mm, char sign)
 {
-    int place = (int)(mm / MM_PER_SIGN + 0.5);
+    int place = (int)(mm / mm_per_sign + 0.5);
     if (place >= 0 && place < WIDTH) {
         aisle[place] = sign;
     }
