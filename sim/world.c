@@ -50,7 +50,8 @@ void world_step(void)
     world.time_ms += 10;
     world.position_mm += before / 100;
     world.battery_mv -= fabs(before) / 40000;
-    ticks = world.position_mm * BOARD_TICKS_PER_M / 1000;
+    const double ticks_per_mm = (int)BOARD_TICKS_PER_M / 1000.0;
+    ticks = world.position_mm * ticks_per_mm;
     set_inputs();
     if (world.navigation_works) {
         scheduler_run();
