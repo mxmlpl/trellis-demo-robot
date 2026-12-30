@@ -2,6 +2,7 @@ name: Test
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -22,6 +23,14 @@ jobs:
         run: make test
       - name: Drive through the warehouse
         run: make run
+
+  # Not in pull requests: they may already contain one of the changes.
+  changes:
+    name: both changes pass every test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - name: Change 1 passes every test, and hits the person
         run: |
           git apply demos/1-drive-by-hand.patch
@@ -35,3 +44,36 @@ jobs:
         run: |
           git apply demos/2-forgotten-test.patch
           make test
+
+  trellis:
+    name: Trellis
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      # Trellis is not public yet, so this needs a key. Pull requests from forks don't get it.
+      - name: Download Trellis
+        id: download
+        env:
+          GH_TOKEN: ${{ secrets.TRELLIS_TOKEN }}
+          REPOSITORY: mxmlpl/trellis---system-as-code
+          FILE: trellis-0.5.0-linux-x64.tar.gz
+          SHA256: 1e9fcd774062a52f9e763506d0c27ca5f4554a252b7e3d6ff3941e8b3c6ef2f1
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::Trellis has not checked this change, because the key for the download is missing."
+            exit 0
+          fi
+          mkdir "$RUNNER_TEMP/trellis"
+          cd "$RUNNER_TEMP/trellis"
+          gh release download v0.5.0 --repo "$REPOSITORY" --pattern "$FILE"
+          echo "$SHA256  $FILE" | sha256sum --check
+          tar -xzf "$FILE"
+          echo "program=$(find "$PWD" -name trellis -type f)" >> "$GITHUB_OUTPUT"
+      - name: Run the robot's tests
+        if: steps.download.outputs.program
+        run: make test
+      - name: Check requirements, architecture, code and tests
+        if: steps.download.outputs.program
+        env:
+          TRELLIS: ${{ steps.download.outputs.program }}
+        run: '"$TRELLIS" check --github --results build/results.xml .'
