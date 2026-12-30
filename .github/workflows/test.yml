@@ -65,7 +65,14 @@ jobs:
           fi
           mkdir "$RUNNER_TEMP/trellis"
           cd "$RUNNER_TEMP/trellis"
-          gh release download v0.5.0 --repo "$REPOSITORY" --pattern "$FILE"
+          if ! gh release download v0.5.0 --repo "$REPOSITORY" --pattern "$FILE"; then
+            if gh api "repos/$REPOSITORY" --silent; then
+              echo "::error::The key can see the repository of Trellis, but not its releases. It needs the permission to read contents."
+            else
+              echo "::error::The key can't see the repository of Trellis. Was the repository selected for it?"
+            fi
+            exit 1
+          fi
           echo "$SHA256  $FILE" | sha256sum --check
           tar -xzf "$FILE"
           echo "program=$(find "$PWD" -name trellis -type f)" >> "$GITHUB_OUTPUT"
