@@ -1,5 +1,7 @@
 # A delivery robot, checked by Trellis
 
+[![Test](https://github.com/mxmlpl/trellis-demo-robot/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/mxmlpl/trellis-demo-robot/actions/workflows/test.yml?query=branch%3Amain)
+
 **All tests pass. The robot still drives into a person.** This small project shows how that happens, and how [Trellis](#what-is-trellis) notices it before anybody gets hurt.
 
 The robot carries goods between three stations in a warehouse. It slows down near people, stops in front of them, and enters a safe state when something is wrong. It is written in C and drives through a simulated warehouse, so you need no hardware.
@@ -55,6 +57,8 @@ FAIL: 1 drift
   <em>The red arrow goes around Safety.</em>
 </p>
 
+**See it on GitHub:** in [pull request 1](https://github.com/mxmlpl/trellis-demo-robot/pull/1), the tests pass and the Trellis check fails.
+
 ## The requirement that nobody tested
 
 The second change adds a requirement: creep in a narrow aisle. It is written down and assigned to the drive gate, but nobody wrote the code or a test. Again, all tests pass, and Trellis says:
@@ -65,6 +69,8 @@ Gaps:
 
 FAIL: 1 gap
 ```
+
+**See it on GitHub:** [pull request 2](https://github.com/mxmlpl/trellis-demo-robot/pull/2).
 
 ## Try it in two minutes
 
@@ -106,7 +112,7 @@ Take the change back:
 git apply -R demos/1-drive-by-hand.patch
 ```
 
-The second change is in `demos/2-forgotten-test.patch`.
+The second change is in `demos/2-forgotten-test.patch`. Both pull requests stay open on purpose.
 
 ## How it fits together
 
@@ -150,10 +156,10 @@ With these links, Trellis answers three questions after every change:
 
 Trellis is a command-line program that keeps requirements, architecture, code and tests of embedded software together. The same files always give the same answer: it follows fixed rules, uses no AI to decide, and needs no network.
 
-**Trellis is not public yet.** You can run the robot and both changes yourself, but not the Trellis check. The Trellis output and pictures on this page come from real runs on this code. The [page that Trellis wrote for this project](docs/index.html) is included, too: open `docs/index.html` in a browser after cloning, and click the blocks to see their requirements, tests and code.
+**Trellis is not public yet.** You can run the robot and both changes yourself, but not the Trellis check. GitHub runs it on `main` and on both pull requests, and the results there are open to everybody. The [page that Trellis wrote for this project](docs/index.html) is included, too: open `docs/index.html` in a browser after cloning, and click the blocks to see their requirements, tests and code.
 
 ## Good to know
 
-This is a demonstration. The requirements are realistic but simplified, and the code is not meant for a real robot. The workflow on GitHub runs the tests and both changes, but not Trellis.
+This is a demonstration. The requirements are realistic but simplified, and the code is not meant for a real robot.
 
 [Apache License 2.0](LICENSE)
