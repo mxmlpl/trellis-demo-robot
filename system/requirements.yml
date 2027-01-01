@@ -48,6 +48,10 @@
   title: notice a stalled navigation
   text: The robot shall enter the safe state when the navigation has not run for more than 100 ms.
   level: component
+- id: SR-19
+  title: creep in a narrow aisle
+  text: The robot shall drive at most 600 mm/s when a command says that the aisle is narrow.
+  level: system
 
 # Battery
 - id: SR-12
