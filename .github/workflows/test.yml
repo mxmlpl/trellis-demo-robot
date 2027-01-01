@@ -21,8 +21,6 @@ jobs:
       - uses: actions/checkout@v7
       - name: Run the robot's tests
         run: make test
-      - name: Drive through the warehouse
-        run: make run
 
   # Not in pull requests: they may already contain one of the changes.
   changes:
@@ -31,14 +29,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Change 1 passes every test, and hits the person
+      - name: Change 1 passes every test
         run: |
           git apply demos/1-drive-by-hand.patch
           make test
-          make build/by_hand
-          ./build/by_hand > build/by_hand.txt || true
-          cat build/by_hand.txt
-          grep "The robot has hit the person" build/by_hand.txt
           git apply -R demos/1-drive-by-hand.patch
       - name: Change 2 passes every test
         run: |

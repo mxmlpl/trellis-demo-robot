@@ -9,4 +9,4 @@ interfaces:
 
 # Board
 
-Registers, clock and radio of the circuit board. On a PC, they are simulated.
+Registers, clock and radio of the circuit board. On a PC, they are plain memory.

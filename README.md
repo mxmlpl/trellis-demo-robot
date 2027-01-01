@@ -2,9 +2,9 @@
 
 [![Test](https://github.com/mxmlpl/trellis-demo-robot/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/mxmlpl/trellis-demo-robot/actions/workflows/test.yml?query=branch%3Amain)
 
-**All tests pass. The robot still drives into a person.** This small project shows how that happens, and how [Trellis](#what-is-trellis) notices it before anybody gets hurt.
+**All tests pass. The robot would still drive into a person.** This small project shows how that happens, and how [Trellis](#what-is-trellis) notices it before anybody gets hurt.
 
-The robot carries goods between three stations in a warehouse. It slows down near people, stops in front of them, and enters a safe state when something is wrong. It is written in C and drives through a simulated warehouse, so you need no hardware.
+The robot carries goods between three stations in a warehouse. It slows down near people, stops in front of them, and enters a safe state when something is wrong. It is written in C and its tests run on any PC, so you need no hardware.
 
 <p align="center">
   <picture>
@@ -28,15 +28,7 @@ void remote_commands_drive(void)
 }
 ```
 
-The change has a test, and all 32 tests pass. But the part that stops the robot for people is the drive gate, and this call goes around it:
-
-```text
- 2.8 s   1000 mm/s    210 mm to the person
- 3.0 s   1000 mm/s     10 mm to the person
- 3.2 s   1000 mm/s      0 mm to the person
-
-The robot has hit the person.
-```
+The change has a test, and all 32 tests pass. But the part that stops the robot for people is the drive gate, and this call goes around it. Driven by hand, the robot no longer stops for anybody.
 
 No test failed, because nobody thought of testing the new command with a person in the way. Trellis doesn't need to guess that. [The architecture](system/architecture/drive-gate.md) says that only the drive gate may use the motors, and the code no longer does what the architecture says:
 
@@ -72,19 +64,13 @@ FAIL: 1 gap
 
 **See it on GitHub:** [pull request 2](https://github.com/mxmlpl/trellis-demo-robot/pull/2).
 
-## Try it in two minutes
+## Try it in a minute
 
 You need Git, `make` and a C compiler, on Linux or macOS.
 
 ```bash
 git clone https://github.com/mxmlpl/trellis-demo-robot
 cd trellis-demo-robot
-```
-
-Watch the robot deliver, wait for a person, and stop after a bump:
-
-```bash
-make run
 ```
 
 Run the 31 tests:
@@ -98,12 +84,6 @@ Now make the change that looks fine, and run the tests again. All 32 pass:
 ```bash
 git apply demos/1-drive-by-hand.patch
 make test
-```
-
-Then drive by hand towards a person. `make` reports an error, because the robot hits them:
-
-```bash
-make by-hand
 ```
 
 Take the change back:
@@ -124,7 +104,6 @@ Everything is in plain files, next to the code:
 | 16 blocks in 4 groups | [`system/architecture/`](system/architecture) | [Drive Gate](system/architecture/drive-gate.md): the only way to the motors |
 | Code | [`src/`](src) | [`drive_gate.c`](src/safety/drive_gate.c) |
 | 31 tests | [`test/`](test) | [`test_stops_in_time_for_an_obstacle`](test/test_safety.c) |
-| The simulated warehouse | [`sim/`](sim) | [`world.c`](sim/world.c) |
 
 A block names the requirements it satisfies, its files, and what it needs from other blocks:
 

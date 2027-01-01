@@ -1,3 +1,2 @@
-# Not part of the robot: the simulated warehouse and the tests.
-- sim/**
+# Not part of the robot.
 - test/**

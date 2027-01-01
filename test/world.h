@@ -1,5 +1,5 @@
-// A simulated aisle in a warehouse, with one robot in it. It only reads and
-// sets the registers of the board, as the real world would.
+// What the tests use in place of motors, sensors and a real aisle. It only
+// reads and sets the registers of the board, as the hardware would.
 #ifndef WORLD_H
 #define WORLD_H
 

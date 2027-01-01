@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 // The registers of the circuit board. On a PC they are plain memory, and the
-// simulated warehouse in `sim/` plays the hardware.
+// tests play the hardware.
 typedef enum {
     BOARD_CLOCK_MS,
     BOARD_MOTOR_LEFT,    // mm/s
@@ -30,7 +30,7 @@ uint32_t board_time_ms(void);
 bool board_radio_read(uint8_t *byte);
 bool board_radio_write(uint8_t byte);
 
-// The other end of the radio, for the simulated warehouse
+// The other end of the radio, for the tests
 bool board_radio_arrive(uint8_t byte);
 bool board_radio_leave(uint8_t *byte);
 

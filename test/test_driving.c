@@ -3,7 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 
-#include "../sim/world.h"
+#include "world.h"
 #include "../src/application/mission.h"
 #include "../src/drivers/odometry.h"
 
