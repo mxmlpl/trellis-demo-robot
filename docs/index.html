@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-3H+C9/vvOFbPentriX+tlbKV9rELqr2wWli0Q1DoDz0='; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-clkduOqW/oDryCmBxg1MbJmZtGenRaTTM6/9P6SFh8s='; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Trellis: no gaps, no drift</title>
@@ -143,10 +143,10 @@ svg text { fill: var(--ink); font: 14px system-ui, sans-serif; text-anchor: midd
 .arrow.selected .head { fill: var(--link); }
 .canvas { padding: 0.5rem; max-height: 75vh; }
 .canvas svg { margin: auto; }
-#whole { width: min(100vw - 3rem, 110rem); margin-inline: calc(50% - min(50vw - 1.5rem, 55rem)); }
+.pan { width: min(100vw - 3rem, 110rem); margin-inline: calc(50% - min(50vw - 1.5rem, 55rem)); }
 .on .canvas { cursor: grab; touch-action: pan-x pan-y; }
 .canvas.dragged { cursor: grabbing; user-select: none; }
-#whole:fullscreen { width: auto; }
+.pan:fullscreen { width: auto; }
 .board:fullscreen { grid-template-rows: auto minmax(0, 1fr) auto; margin: 0; }
 .board:fullscreen .canvas, .board:fullscreen .panel { height: auto !important; max-height: none; }
 .legend { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin: 0; padding: 0.5rem 1rem; list-style: none; border-top: 1px solid var(--line); font-size: 0.875rem; }
@@ -202,9 +202,47 @@ svg text { fill: var(--ink); font: 14px system-ui, sans-serif; text-anchor: midd
 .unused path:nth-of-type(2) { stroke-dasharray: 2 4; }
 .many path:nth-of-type(2) { stroke-width: 2.5; }
 .most path:nth-of-type(2) { stroke-width: 4; }
-.focus .box:not(.lit) > *, .focus .arrow:not(.lit) { opacity: 0.2; }
+.focus .box:not(.lit) > *, .focus .arrow:not(.lit), .focus .line:not(.lit) { opacity: 0.2; }
 .focus .frame:not(.lit) > * { opacity: 0.5; }
 .canvas .found rect:first-of-type { stroke: var(--link); stroke-width: 3; fill: var(--mark); }
+.switch { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.75rem 0; }
+.switch[hidden], .view[hidden] { display: none; }
+.switch [aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--surface); }
+.view + .view { margin-top: 2rem; }
+.switch:not([hidden]) ~ .view { margin-top: 0; }
+/* In these notations, all dependencies are dashed, and what a tip looks like has a meaning. */
+.line path { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.line .area { stroke: transparent; stroke-width: 14; }
+.line .head { fill: var(--surface); }
+.line .diamond { fill: var(--muted); }
+.uml .line:not(.solid) path:nth-of-type(2), .uml .arrow path:nth-of-type(2) { stroke: var(--muted); stroke-dasharray: 6 4; }
+.uml .arrow .head { fill: none; stroke: var(--muted); }
+.uml .drift path:nth-of-type(2), .uml .drift .head { stroke: var(--critical); }
+.uml .arrow.selected path:nth-of-type(2) { stroke: var(--link); stroke-width: 3.5; }
+.uml .drift.selected path:nth-of-type(2) { stroke: var(--critical); }
+.uml .box text { text-anchor: middle; }
+.uml .box .left { text-anchor: start; }
+.uml .box .small, .uml .box .item, .uml .box .name, .uml .line text { font-weight: 400; }
+.uml .box .small, .uml .line text { font-size: 11px; fill: var(--muted); }
+.uml .line text { paint-order: stroke; stroke: var(--surface); stroke-width: 5px; }
+.uml .box .item, .uml .box .name { font-size: 12px; }
+.uml .box .passed, .uml .box .failed { fill: var(--ink); font-weight: 600; }
+.uml .box .failed, .uml .missing text { fill: var(--critical); }
+.uml .sign, .uml .rule { fill: none; stroke: var(--edge); }
+.uml .sign { stroke-width: 1.2; }
+.line.contains .head { fill: var(--muted); }
+.line.refers .head { fill: none; }
+.foreign { --fill: var(--page); --edge: var(--muted); }
+.choice { margin: 0.75rem 0; }
+.choice[hidden], .classes[hidden] { display: none; }
+.choice select { font: inherit; max-width: 100%; padding: 0.3rem; color: var(--ink); background: var(--surface); border: 1px solid var(--muted); border-radius: 4px; }
+.classes h4 { margin: 1rem 0 0.25rem; }
+/* The choice above says it already. */
+.choice:not([hidden]) ~ .classes > h4 { display: none; }
+.contents { margin: 1rem 0 0; padding: 0; list-style: none; }
+.contents ul { margin: 0; padding: 0; list-style: none; }
+.contents > li { margin: 0.75rem 0; }
+.uml .missing rect { fill: var(--surface); stroke: var(--critical); stroke-dasharray: 5 4; }
 details { margin-top: 0.4rem; }
 summary { cursor: pointer; }
 details ul, details dl { margin: 0.25rem 0 0.5rem 1.1rem; }
@@ -220,7 +258,8 @@ footer { max-width: 72rem; margin: 0 auto; padding: 0 1rem 3rem; }
   input[type="search"] { width: 100%; }
 }
 @media print {
-  nav, .tools, .panel { display: none; }
+  nav, .tools, .panel, .switch:not([hidden]), .choice:not([hidden]) { display: none; }
+  .choice:not([hidden]) ~ .classes > h4 { display: block; }
   .on .canvas { height: auto !important; max-height: none; overflow: visible; }
   .board.on { grid-template-columns: minmax(0, 1fr); }
   .stage, .picture { max-height: none; overflow: visible; }
@@ -257,8 +296,16 @@ footer { max-width: 72rem; margin: 0 auto; padding: 0 1rem 3rem; }
 <main>
 <section id="overview" aria-labelledby="overview-title">
 <h2 id="overview-title">Whole architecture</h2>
+<div class="switch" role="group" aria-label="Diagrams" hidden>
+<button type="button" data-view="view-architecture" aria-pressed="true">Architecture</button>
+<button type="button" data-view="view-components" aria-pressed="false">UML components</button>
+<button type="button" data-view="view-classes" aria-pressed="false">UML classes</button>
+<button type="button" data-view="view-blocks" aria-pressed="false">SysML blocks</button>
+<button type="button" data-view="view-requirements" aria-pressed="false">SysML requirements</button>
+</div>
+<div class="view" id="view-architecture">
 <p class="muted">Every element, and the calls that Trellis found between them. Everything between two frames shares one arrow.</p>
-<div id="whole" class="board">
+<div id="whole" class="board pan">
 <div class="tools" hidden>
 <button type="button" data-fit>Fit to page</button>
 <button type="button" data-full hidden>Full screen</button>
@@ -314,6 +361,312 @@ footer { max-width: 72rem; margin: 0 auto; padding: 0 1rem 3rem; }
 <li><svg aria-hidden="true" width="44" height="12"><g class="arrow unused"><path class="area"/><path d="M0 6H42"/><path class="head" d="M42 6l-9 -4v8z"/></g></svg> declared, but no call found</li>
 <li><svg aria-hidden="true" width="44" height="12"><g class="arrow drift"><path class="area"/><path d="M0 6H42"/><path class="head" d="M42 6l-9 -4v8z"/></g></svg> used by the code, but not declared: drift</li>
 </ul>
+</div>
+</div>
+<div class="view" id="view-components">
+<h3>UML component diagram</h3>
+<p class="muted">Each element without parts is a component. Others use it through the interfaces that it provides.</p>
+<div class="board pan uml">
+<div class="tools" hidden>
+<button type="button" data-fit>Fit to page</button>
+<button type="button" data-full hidden>Full screen</button>
+<button type="button" data-zoom="-1" aria-label="Zoom out">−</button>
+<button type="button" data-zoom="1" aria-label="Zoom in">+</button>
+</div>
+<div class="canvas"><svg role="group" aria-label="UML component diagram" width="1021" height="1778" viewBox="0 0 1021 1778">
+<g class="line" data-ends="16 0"><title>Battery provides BatteryLevel</title><path class="area" d="M204.6 1395L204.6 1405Q204.6 1411 210.6 1411L253.7 1411Q259.7 1411 259.7 1417L259.7 1445"/><path d="M204.6 1395L204.6 1405Q204.6 1411 210.6 1411L253.7 1411Q259.7 1411 259.7 1417L259.7 1445"/><path class="head" d="M204.6 1395l-6 12h12z"/></g>
+<g class="line" data-ends="17 1"><title>Board provides Board</title><path class="area" d="M499.9 1686L499.9 1718"/><path d="M499.9 1686L499.9 1718"/><path class="head" d="M499.9 1686l-6 12h12z"/></g>
+<g class="line" data-ends="18 2"><title>Bumper provides Contact</title><path class="area" d="M748.8 558L748.8 626"/><path d="M748.8 558L748.8 626"/><path class="head" d="M748.8 558l-6 12h12z"/></g>
+<g class="line" data-ends="19 3"><title>Drive Gate provides DriveRequest</title><path class="area" d="M580.3 1113L580.3 1123Q580.3 1129 576.7 1129L576.7 1129Q573.1 1129 573.1 1135L573.1 1163"/><path d="M580.3 1113L580.3 1123Q580.3 1129 576.7 1129L576.7 1129Q573.1 1129 573.1 1135L573.1 1163"/><path class="head" d="M580.3 1113l-6 12h12z"/></g>
+<g class="line" data-ends="20 4"><title>Health Monitor provides Heartbeat</title><path class="area" d="M131.7 1113L131.7 1123Q131.7 1129 137.7 1129L140.6 1129Q146.6 1129 146.6 1135L146.6 1163"/><path d="M131.7 1113L131.7 1123Q131.7 1129 137.7 1129L140.6 1129Q146.6 1129 146.6 1135L146.6 1163"/><path class="head" d="M131.7 1113l-6 12h12z"/></g>
+<g class="line" data-ends="21 5"><title>Mission provides Mission</title><path class="area" d="M270.1 558L270.1 568Q270.1 574 264.1 574L238.3 574Q232.3 574 232.3 580L232.3 626"/><path d="M270.1 558L270.1 568Q270.1 574 264.1 574L238.3 574Q232.3 574 232.3 580L232.3 626"/><path class="head" d="M270.1 558l-6 12h12z"/></g>
+<g class="line" data-ends="22 6"><title>Motor Driver provides MotorControl</title><path class="area" d="M619 1395L619 1405Q619 1411 621.4 1411L621.4 1411Q623.8 1411 623.8 1417L623.8 1445"/><path d="M619 1395L619 1405Q619 1411 621.4 1411L621.4 1411Q623.8 1411 623.8 1417L623.8 1445"/><path class="head" d="M619 1395l-6 12h12z"/></g>
+<g class="line" data-ends="23 7"><title>Navigation provides Navigation</title><path class="area" d="M294.2 840L294.2 850Q294.2 856 300.2 856L307.8 856Q313.8 856 313.8 862L313.8 881"/><path d="M294.2 840L294.2 850Q294.2 856 300.2 856L307.8 856Q313.8 856 313.8 862L313.8 881"/><path class="head" d="M294.2 840l-6 12h12z"/></g>
+<g class="line" data-ends="24 8"><title>Obstacle Monitor provides ObstacleWatch</title><path class="area" d="M692.6 258L692.6 268Q692.6 274 698.6 274L713.4 274Q719.4 274 719.4 280L719.4 299"/><path d="M692.6 258L692.6 268Q692.6 274 698.6 274L713.4 274Q719.4 274 719.4 280L719.4 299"/><path class="head" d="M692.6 258l-6 12h12z"/></g>
+<g class="line" data-ends="25 9"><title>Odometry provides Position</title><path class="area" d="M302.8 1113L302.8 1123Q302.8 1129 308.8 1129L351.1 1129Q357.1 1129 357.1 1135L357.1 1163"/><path d="M302.8 1113L302.8 1123Q302.8 1129 308.8 1129L351.1 1129Q357.1 1129 357.1 1135L357.1 1163"/><path class="head" d="M302.8 1113l-6 12h12z"/></g>
+<g class="line" data-ends="26 10"><title>Protocol provides Messages</title><path class="area" d="M421.2 558L421.2 568Q421.2 574 427.2 574L440.7 574Q446.7 574 446.7 580L446.7 626"/><path d="M421.2 558L421.2 568Q421.2 574 427.2 574L440.7 574Q446.7 574 446.7 580L446.7 626"/><path class="head" d="M421.2 558l-6 12h12z"/></g>
+<g class="line" data-ends="27 11"><title>Range Sensor provides Distance</title><path class="area" d="M881.8 558L881.8 568Q881.8 574 887.8 574L910.1 574Q916.1 574 916.1 580L916.1 626"/><path d="M881.8 558L881.8 568Q881.8 574 887.8 574L910.1 574Q916.1 574 916.1 580L916.1 626"/><path class="head" d="M881.8 558l-6 12h12z"/></g>
+<g class="line" data-ends="28 12"><title>Remote Commands provides RemoteCommands</title><path class="area" d="M472.7 258L472.7 299"/><path d="M472.7 258L472.7 299"/><path class="head" d="M472.7 258l-6 12h12z"/></g>
+<g class="line" data-ends="29 13"><title>Safe State provides SafeState</title><path class="area" d="M467.6 1395L467.6 1405Q467.6 1411 462.6 1411L462.6 1411Q457.7 1411 457.7 1417L457.7 1445"/><path d="M467.6 1395L467.6 1405Q467.6 1411 462.6 1411L462.6 1411Q457.7 1411 457.7 1417L457.7 1445"/><path class="head" d="M467.6 1395l-6 12h12z"/></g>
+<g class="line" data-ends="30 15"><title>Telemetry provides Telemetry</title><path class="area" d="M225.3 258L225.3 268Q225.3 274 219.3 274L205.2 274Q199.2 274 199.2 280L199.2 299"/><path d="M225.3 258L225.3 268Q225.3 274 219.3 274L205.2 274Q199.2 274 199.2 280L199.2 299"/><path class="head" d="M225.3 258l-6 12h12z"/></g>
+<g class="arrow" data-connections="c-ARCH-battery+ARCH-board" data-ends="0 17"><title>Battery uses Board of Board: 1 call to Board</title><path class="area" d="M259.7 1497L259.7 1525Q259.7 1531 265.7 1531L346.2 1531Q352.2 1531 352.2 1537L352.2 1602Q352.2 1608 358.2 1608L458.9 1608Q464.9 1608 464.9 1614L464.9 1642"/><path d="M259.7 1497L259.7 1525Q259.7 1531 265.7 1531L346.2 1531Q352.2 1531 352.2 1537L352.2 1602Q352.2 1608 358.2 1608L458.9 1608Q464.9 1608 464.9 1614L464.9 1642"/><path class="head" d="M460.4 1633L464.9 1642L469.4 1633"/><rect class="under" x="329.1" y="1556" width="46.3" height="18" rx="2"/><text x="352.2" y="1569">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-bumper+ARCH-board" data-ends="2 17"><title>Bumper uses Board of Board: 1 call to Board</title><path class="area" d="M747.9 678L747.9 688Q747.9 694 745.2 694L745.2 694Q742.5 694 742.5 700L742.5 1507Q742.5 1513 736.5 1513L665.4 1513Q659.4 1513 659.4 1519L659.4 1593Q659.4 1599 653.4 1599L526.9 1599Q520.9 1599 520.9 1605L520.9 1642"/><path d="M747.9 678L747.9 688Q747.9 694 745.2 694L745.2 694Q742.5 694 742.5 700L742.5 1507Q742.5 1513 736.5 1513L665.4 1513Q659.4 1513 659.4 1519L659.4 1593Q659.4 1599 653.4 1599L526.9 1599Q520.9 1599 520.9 1605L520.9 1642"/><path class="head" d="M516.4 1633L520.9 1642L525.4 1633"/><rect class="under" x="707.5" y="1082" width="46.3" height="18" rx="2"/><text x="730.7" y="1095">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-drive-gate+ARCH-motor-driver" data-ends="3 22"><title>Drive Gate uses MotorControl of Motor Driver: 2 calls to Motor Driver</title><path class="area" d="M580.1 1215L580.1 1311Q580.1 1317 586.1 1317L613 1317Q619 1317 619 1323L619 1351"/><path d="M580.1 1215L580.1 1311Q580.1 1317 586.1 1317L613 1317Q619 1317 619 1323L619 1351"/><path class="head" d="M614.5 1342L619 1351L623.5 1342"/><rect class="under" x="555.3" y="1265" width="46.3" height="18" rx="2"/><text x="578.4" y="1278">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-drive-gate+ARCH-safe-state" data-ends="3 29"><title>Drive Gate uses SafeState of Safe State: 1 call to Safe State</title><path class="area" d="M566.1 1215L566.1 1225Q566.1 1231 560.1 1231L522.1 1231Q516.1 1231 516.1 1237L516.1 1293Q516.1 1299 510.1 1299L487.6 1299Q481.6 1299 481.6 1305L481.6 1351"/><path d="M566.1 1215L566.1 1225Q566.1 1231 560.1 1231L522.1 1231Q516.1 1231 516.1 1237L516.1 1293Q516.1 1299 510.1 1299L487.6 1299Q481.6 1299 481.6 1305L481.6 1351"/><path class="head" d="M477.1 1342L481.6 1351L486.1 1342"/><rect class="under" x="493" y="1265" width="46.3" height="18" rx="2"/><text x="516.1" y="1278">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-health-monitor+ARCH-battery" data-ends="4 16"><title>Health Monitor uses BatteryLevel of Battery: 1 call to Battery</title><path class="area" d="M139.6 1215L139.6 1234Q139.6 1240 145.6 1240L169.5 1240Q175.5 1240 175.5 1246L175.5 1293Q175.5 1299 181.5 1299L198.6 1299Q204.6 1299 204.6 1305L204.6 1351"/><path d="M139.6 1215L139.6 1234Q139.6 1240 145.6 1240L169.5 1240Q175.5 1240 175.5 1246L175.5 1293Q175.5 1299 181.5 1299L198.6 1299Q204.6 1299 204.6 1305L204.6 1351"/><path class="head" d="M200.1 1342L204.6 1351L209.1 1342"/><rect class="under" x="152.4" y="1265" width="46.3" height="18" rx="2"/><text x="175.5" y="1278">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-health-monitor+ARCH-safe-state" data-ends="4 29"><title>Health Monitor uses SafeState of Safe State: 2 calls to Safe State</title><path class="area" d="M153.6 1215L153.6 1225Q153.6 1231 159.6 1231L237.6 1231Q243.6 1231 243.6 1237L243.6 1311Q243.6 1317 249.6 1317L419.6 1317Q425.6 1317 425.6 1323L425.6 1351"/><path d="M153.6 1215L153.6 1225Q153.6 1231 159.6 1231L237.6 1231Q243.6 1231 243.6 1237L243.6 1311Q243.6 1317 249.6 1317L419.6 1317Q425.6 1317 425.6 1323L425.6 1351"/><path class="head" d="M421.1 1342L425.6 1351L430.1 1342"/><rect class="under" x="220.4" y="1265" width="46.3" height="18" rx="2"/><text x="243.6" y="1278">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-mission+ARCH-battery" data-ends="5 16"><title>Mission uses BatteryLevel of Battery: 1 call to Battery</title><path class="area" d="M218.3 678L218.3 756Q218.3 762 214.7 762L214.7 762Q211.2 762 211.2 768L211.2 850Q211.2 856 208.5 856L208.5 856Q205.8 856 205.8 862L205.8 943Q205.8 949 203.1 949L203.1 949Q200.4 949 200.4 955L200.4 1011Q200.4 1017 206.4 1017L221.3 1017Q227.3 1017 227.3 1023L227.3 1123Q227.3 1129 233.3 1129L260.2 1129Q266.2 1129 266.2 1135L266.2 1225Q266.2 1231 272.2 1231L295.7 1231Q301.7 1231 301.7 1237L301.7 1320Q301.7 1326 295.7 1326L224.6 1326Q218.6 1326 218.6 1332L218.6 1351"/><path d="M218.3 678L218.3 756Q218.3 762 214.7 762L214.7 762Q211.2 762 211.2 768L211.2 850Q211.2 856 208.5 856L208.5 856Q205.8 856 205.8 862L205.8 943Q205.8 949 203.1 949L203.1 949Q200.4 949 200.4 955L200.4 1011Q200.4 1017 206.4 1017L221.3 1017Q227.3 1017 227.3 1023L227.3 1123Q227.3 1129 233.3 1129L260.2 1129Q266.2 1129 266.2 1135L266.2 1225Q266.2 1231 272.2 1231L295.7 1231Q301.7 1231 301.7 1237L301.7 1320Q301.7 1326 295.7 1326L224.6 1326Q218.6 1326 218.6 1332L218.6 1351"/><path class="head" d="M214.1 1342L218.6 1351L223.1 1342"/><rect class="under" x="177.3" y="983" width="46.3" height="18" rx="2"/><text x="200.4" y="996">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-mission+ARCH-navigation" data-ends="5 23"><title>Mission uses Navigation of Navigation: 4 calls to Navigation</title><path class="area" d="M232.3 678L232.3 697Q232.3 703 238.3 703L257.2 703Q263.2 703 263.2 709L263.2 756Q263.2 762 269.2 762L281.2 762Q287.2 762 287.2 768L287.2 796"/><path d="M232.3 678L232.3 697Q232.3 703 238.3 703L257.2 703Q263.2 703 263.2 709L263.2 756Q263.2 762 269.2 762L281.2 762Q287.2 762 287.2 768L287.2 796"/><path class="head" d="M282.7 787L287.2 796L291.7 787"/><rect class="under" x="240.1" y="728" width="46.3" height="18" rx="2"/><text x="263.2" y="741">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-mission+ARCH-safe-state" data-ends="5 29"><title>Mission uses SafeState of Safe State: 2 calls to Safe State</title><path class="area" d="M246.3 678L246.3 688Q246.3 694 252.3 694L315.5 694Q321.5 694 321.5 700L321.5 756Q321.5 762 327.5 762L366.4 762Q372.4 762 372.4 768L372.4 850Q372.4 856 378.4 856L409 856Q415 856 415 862L415 943Q415 949 421 949L443.6 949Q449.6 949 449.6 955L449.6 1225Q449.6 1231 443.6 1231L432.9 1231Q426.9 1231 426.9 1237L426.9 1293Q426.9 1299 432.9 1299L447.6 1299Q453.6 1299 453.6 1305L453.6 1351"/><path d="M246.3 678L246.3 688Q246.3 694 252.3 694L315.5 694Q321.5 694 321.5 700L321.5 756Q321.5 762 327.5 762L366.4 762Q372.4 762 372.4 768L372.4 850Q372.4 856 378.4 856L409 856Q415 856 415 862L415 943Q415 949 421 949L443.6 949Q449.6 949 449.6 955L449.6 1225Q449.6 1231 443.6 1231L432.9 1231Q426.9 1231 426.9 1237L426.9 1293Q426.9 1299 432.9 1299L447.6 1299Q453.6 1299 453.6 1305L453.6 1351"/><path class="head" d="M449.1 1342L453.6 1351L458.1 1342"/><rect class="under" x="426.5" y="983" width="46.3" height="18" rx="2"/><text x="449.6" y="996">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-motor-driver+ARCH-board" data-ends="6 17"><title>Motor Driver uses Board of Board: 2 calls to Board</title><path class="area" d="M623.8 1497L623.8 1507Q623.8 1513 617.8 1513L567.7 1513Q561.7 1513 561.7 1519L561.7 1584Q561.7 1590 555.7 1590L512.9 1590Q506.9 1590 506.9 1596L506.9 1642"/><path d="M623.8 1497L623.8 1507Q623.8 1513 617.8 1513L567.7 1513Q561.7 1513 561.7 1519L561.7 1584Q561.7 1590 555.7 1590L512.9 1590Q506.9 1590 506.9 1596L506.9 1642"/><path class="head" d="M502.4 1633L506.9 1642L511.4 1633"/><rect class="under" x="538.6" y="1556" width="46.3" height="18" rx="2"/><text x="561.7" y="1569">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-navigation+ARCH-drive-gate" data-ends="7 19"><title>Navigation uses DriveRequest of Drive Gate: 2 calls to Drive Gate</title><path class="area" d="M327.8 933L327.8 943Q327.8 949 333.8 949L381.3 949Q387.3 949 387.3 955L387.3 1011Q387.3 1017 393.3 1017L560.3 1017Q566.3 1017 566.3 1023L566.3 1069"/><path d="M327.8 933L327.8 943Q327.8 949 333.8 949L381.3 949Q387.3 949 387.3 955L387.3 1011Q387.3 1017 393.3 1017L560.3 1017Q566.3 1017 566.3 1023L566.3 1069"/><path class="head" d="M561.8 1060L566.3 1069L570.8 1060"/><rect class="under" x="364.2" y="983" width="46.3" height="18" rx="2"/><text x="387.3" y="996">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-navigation+ARCH-health-monitor" data-ends="7 20"><title>Navigation uses Heartbeat of Health Monitor: 1 call to Health Monitor</title><path class="area" d="M299.8 933L299.8 943Q299.8 949 293.8 949L268.7 949Q262.7 949 262.7 955L262.7 1038Q262.7 1044 256.7 1044L144.7 1044Q138.7 1044 138.7 1050L138.7 1069"/><path d="M299.8 933L299.8 943Q299.8 949 293.8 949L268.7 949Q262.7 949 262.7 955L262.7 1038Q262.7 1044 256.7 1044L144.7 1044Q138.7 1044 138.7 1050L138.7 1069"/><path class="head" d="M134.2 1060L138.7 1069L143.2 1060"/><rect class="under" x="239.6" y="983" width="46.3" height="18" rx="2"/><text x="262.7" y="996">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-navigation+ARCH-odometry" data-ends="7 25"><title>Navigation uses Position of Odometry: 1 call to Odometry</title><path class="area" d="M313.8 933L313.8 952Q313.8 958 319.4 958L319.4 958Q325 958 325 964L325 1011Q325 1017 319 1017L315.8 1017Q309.8 1017 309.8 1023L309.8 1069"/><path d="M313.8 933L313.8 952Q313.8 958 319.4 958L319.4 958Q325 958 325 964L325 1011Q325 1017 319 1017L315.8 1017Q309.8 1017 309.8 1023L309.8 1069"/><path class="head" d="M305.3 1060L309.8 1069L314.3 1060"/><rect class="under" x="301.9" y="983" width="46.3" height="18" rx="2"/><text x="325" y="996">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-obstacle-monitor+ARCH-bumper" data-ends="8 18"><title>Obstacle Monitor uses Contact of Bumper: 1 call to Bumper</title><path class="area" d="M726.4 351L726.4 361Q726.4 367 730.3 367L730.3 367Q734.2 367 734.2 373L734.2 456Q734.2 462 740.2 462L742.8 462Q748.8 462 748.8 468L748.8 514"/><path d="M726.4 351L726.4 361Q726.4 367 730.3 367L730.3 367Q734.2 367 734.2 373L734.2 456Q734.2 462 740.2 462L742.8 462Q748.8 462 748.8 468L748.8 514"/><path class="head" d="M744.3 505L748.8 514L753.3 505"/><rect class="under" x="711" y="428" width="46.3" height="18" rx="2"/><text x="734.2" y="441">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-obstacle-monitor+ARCH-drive-gate" data-ends="8 19"><title>Obstacle Monitor uses DriveRequest of Drive Gate: 3 calls to Drive Gate</title><path class="area" d="M698.4 351L698.4 361Q698.4 367 692.4 367L675.1 367Q669.1 367 669.1 373L669.1 456Q669.1 462 663.1 462L661.3 462Q655.3 462 655.3 468L655.3 568Q655.3 574 649.3 574L645 574Q639 574 639 580L639 697Q639 703 645 703L659.2 703Q665.2 703 665.2 709L665.2 756Q665.2 762 662.8 762L662.8 762Q660.4 762 660.4 768L660.4 1029Q660.4 1035 654.4 1035L600.3 1035Q594.3 1035 594.3 1041L594.3 1069"/><path d="M698.4 351L698.4 361Q698.4 367 692.4 367L675.1 367Q669.1 367 669.1 373L669.1 456Q669.1 462 663.1 462L661.3 462Q655.3 462 655.3 468L655.3 568Q655.3 574 649.3 574L645 574Q639 574 639 580L639 697Q639 703 645 703L659.2 703Q665.2 703 665.2 709L665.2 756Q665.2 762 662.8 762L662.8 762Q660.4 762 660.4 768L660.4 1029Q660.4 1035 654.4 1035L600.3 1035Q594.3 1035 594.3 1041L594.3 1069"/><path class="head" d="M589.8 1060L594.3 1069L598.8 1060"/><rect class="under" x="642" y="728" width="46.3" height="18" rx="2"/><text x="665.2" y="741">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-obstacle-monitor+ARCH-range-sensor" data-ends="8 27"><title>Obstacle Monitor uses Distance of Range Sensor: 1 call to Range Sensor</title><path class="area" d="M740.4 351L740.4 361Q740.4 367 746.4 367L794.7 367Q800.7 367 800.7 373L800.7 456Q800.7 462 806.7 462L875.8 462Q881.8 462 881.8 468L881.8 514"/><path d="M740.4 351L740.4 361Q740.4 367 746.4 367L794.7 367Q800.7 367 800.7 373L800.7 456Q800.7 462 806.7 462L875.8 462Q881.8 462 881.8 468L881.8 514"/><path class="head" d="M877.3 505L881.8 514L886.3 505"/><rect class="under" x="777.6" y="428" width="46.3" height="18" rx="2"/><text x="800.7" y="441">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-obstacle-monitor+ARCH-safe-state" data-ends="8 29"><title>Obstacle Monitor uses SafeState of Safe State: 2 calls to Safe State</title><path class="area" d="M712.4 351L712.4 370Q712.4 376 706.4 376L693.1 376Q687.1 376 687.1 382L687.1 456Q687.1 462 681.1 462L679.3 462Q673.3 462 673.3 468L673.3 577Q673.3 583 667.3 583L663 583Q657 583 657 589L657 688Q657 694 663 694L699.3 694Q705.3 694 705.3 700L705.3 756Q705.3 762 703 762L703 762Q700.6 762 700.6 768L700.6 850Q700.6 856 698.4 856L698.4 856Q696.2 856 696.2 862L696.2 943Q696.2 949 694.1 949L694.1 949Q691.9 949 691.9 955L691.9 1011Q691.9 1017 689.7 1017L689.7 1017Q687.5 1017 687.5 1023L687.5 1123Q687.5 1129 683.8 1129L683.8 1129Q680.2 1129 680.2 1135L680.2 1234Q680.2 1240 674.2 1240L642.6 1240Q636.6 1240 636.6 1246L636.6 1320Q636.6 1326 630.6 1326L515.6 1326Q509.6 1326 509.6 1332L509.6 1351"/><path d="M712.4 351L712.4 370Q712.4 376 706.4 376L693.1 376Q687.1 376 687.1 382L687.1 456Q687.1 462 681.1 462L679.3 462Q673.3 462 673.3 468L673.3 577Q673.3 583 667.3 583L663 583Q657 583 657 589L657 688Q657 694 663 694L699.3 694Q705.3 694 705.3 700L705.3 756Q705.3 762 703 762L703 762Q700.6 762 700.6 768L700.6 850Q700.6 856 698.4 856L698.4 856Q696.2 856 696.2 862L696.2 943Q696.2 949 694.1 949L694.1 949Q691.9 949 691.9 955L691.9 1011Q691.9 1017 689.7 1017L689.7 1017Q687.5 1017 687.5 1023L687.5 1123Q687.5 1129 683.8 1129L683.8 1129Q680.2 1129 680.2 1135L680.2 1234Q680.2 1240 674.2 1240L642.6 1240Q636.6 1240 636.6 1246L636.6 1320Q636.6 1326 630.6 1326L515.6 1326Q509.6 1326 509.6 1332L509.6 1351"/><path class="head" d="M505.1 1342L509.6 1351L514.1 1342"/><rect class="under" x="677.4" y="809" width="46.3" height="18" rx="2"/><text x="700.6" y="822">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-odometry+ARCH-board" data-ends="9 17"><title>Odometry uses Board of Board: 1 call to Board</title><path class="area" d="M357.1 1215L357.1 1225Q357.1 1231 354.1 1231L354.1 1231Q351 1231 351 1237L351 1516Q351 1522 357 1522L386.4 1522Q392.4 1522 392.4 1528L392.4 1593Q392.4 1599 398.4 1599L472.9 1599Q478.9 1599 478.9 1605L478.9 1642"/><path d="M357.1 1215L357.1 1225Q357.1 1231 354.1 1231L354.1 1231Q351 1231 351 1237L351 1516Q351 1522 357 1522L386.4 1522Q392.4 1522 392.4 1528L392.4 1593Q392.4 1599 398.4 1599L472.9 1599Q478.9 1599 478.9 1605L478.9 1642"/><path class="head" d="M474.4 1633L478.9 1642L483.4 1633"/><rect class="under" x="325.8" y="1364" width="46.3" height="18" rx="2"/><text x="349" y="1377">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-range-sensor+ARCH-board" data-ends="11 17"><title>Range Sensor uses Board of Board: 2 calls to Board</title><path class="area" d="M916.1 678L916.1 688Q916.1 694 910.1 694L871.7 694Q865.7 694 865.7 700L865.7 756Q865.7 762 859.7 762L854.9 762Q848.9 762 848.9 768L848.9 850Q848.9 856 842.9 856L838.3 856Q832.3 856 832.3 862L832.3 943Q832.3 949 826.3 949L821.8 949Q815.8 949 815.8 955L815.8 1011Q815.8 1017 809.8 1017L805.6 1017Q799.6 1017 799.6 1023L799.6 1123Q799.6 1129 793.6 1129L789.5 1129Q783.5 1129 783.5 1135L783.5 1225Q783.5 1231 777.5 1231L773.7 1231Q767.7 1231 767.7 1237L767.7 1293Q767.7 1299 761.7 1299L758.2 1299Q752.2 1299 752.2 1305L752.2 1405Q752.2 1411 746.2 1411L742.8 1411Q736.8 1411 736.8 1417L736.8 1516Q736.8 1522 730.8 1522L683.4 1522Q677.4 1522 677.4 1528L677.4 1602Q677.4 1608 671.4 1608L540.9 1608Q534.9 1608 534.9 1614L534.9 1642"/><path d="M916.1 678L916.1 688Q916.1 694 910.1 694L871.7 694Q865.7 694 865.7 700L865.7 756Q865.7 762 859.7 762L854.9 762Q848.9 762 848.9 768L848.9 850Q848.9 856 842.9 856L838.3 856Q832.3 856 832.3 862L832.3 943Q832.3 949 826.3 949L821.8 949Q815.8 949 815.8 955L815.8 1011Q815.8 1017 809.8 1017L805.6 1017Q799.6 1017 799.6 1023L799.6 1123Q799.6 1129 793.6 1129L789.5 1129Q783.5 1129 783.5 1135L783.5 1225Q783.5 1231 777.5 1231L773.7 1231Q767.7 1231 767.7 1237L767.7 1293Q767.7 1299 761.7 1299L758.2 1299Q752.2 1299 752.2 1305L752.2 1405Q752.2 1411 746.2 1411L742.8 1411Q736.8 1411 736.8 1417L736.8 1516Q736.8 1522 730.8 1522L683.4 1522Q677.4 1522 677.4 1528L677.4 1602Q677.4 1608 671.4 1608L540.9 1608Q534.9 1608 534.9 1614L534.9 1642"/><path class="head" d="M530.4 1633L534.9 1642L539.4 1633"/><rect class="under" x="776.4" y="1082" width="46.3" height="18" rx="2"/><text x="799.6" y="1095">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-remote-commands+ARCH-board" data-ends="12 17"><title>Remote Commands uses Board of Board: 1 call to Board</title><path class="area" d="M480.1 351L480.1 370Q480.1 376 486.1 376L514.3 376Q520.3 376 520.3 382L520.3 465Q520.3 471 526.3 471L533 471Q539 471 539 477L539 586Q539 592 545 592L553.8 592Q559.8 592 559.8 598L559.8 688Q559.8 694 553.8 694L532.7 694Q526.7 694 526.7 700L526.7 756Q526.7 762 520.7 762L520.5 762Q514.5 762 514.5 768L514.5 1020Q514.5 1026 508.5 1026L479 1026Q473 1026 473 1032L473 1123Q473 1129 469.5 1129L469.5 1129Q466.1 1129 466.1 1135L466.1 1234Q466.1 1240 460.1 1240L450.9 1240Q444.9 1240 444.9 1246L444.9 1320Q444.9 1326 438.9 1326L395.1 1326Q389.1 1326 389.1 1332L389.1 1405Q389.1 1411 383.1 1411L374.6 1411Q368.6 1411 368.6 1417L368.6 1507Q368.6 1513 374.6 1513L404.4 1513Q410.4 1513 410.4 1519L410.4 1584Q410.4 1590 416.4 1590L486.9 1590Q492.9 1590 492.9 1596L492.9 1642"/><path d="M480.1 351L480.1 370Q480.1 376 486.1 376L514.3 376Q520.3 376 520.3 382L520.3 465Q520.3 471 526.3 471L533 471Q539 471 539 477L539 586Q539 592 545 592L553.8 592Q559.8 592 559.8 598L559.8 688Q559.8 694 553.8 694L532.7 694Q526.7 694 526.7 700L526.7 756Q526.7 762 520.7 762L520.5 762Q514.5 762 514.5 768L514.5 1020Q514.5 1026 508.5 1026L479 1026Q473 1026 473 1032L473 1123Q473 1129 469.5 1129L469.5 1129Q466.1 1129 466.1 1135L466.1 1234Q466.1 1240 460.1 1240L450.9 1240Q444.9 1240 444.9 1246L444.9 1320Q444.9 1326 438.9 1326L395.1 1326Q389.1 1326 389.1 1332L389.1 1405Q389.1 1411 383.1 1411L374.6 1411Q368.6 1411 368.6 1417L368.6 1507Q368.6 1513 374.6 1513L404.4 1513Q410.4 1513 410.4 1519L410.4 1584Q410.4 1590 416.4 1590L486.9 1590Q492.9 1590 492.9 1596L492.9 1642"/><path class="head" d="M488.4 1633L492.9 1642L497.4 1633"/><rect class="under" x="488.8" y="983" width="46.3" height="18" rx="2"/><text x="511.9" y="996">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-remote-commands+ARCH-mission" data-ends="12 21"><title>Remote Commands uses Mission of Mission: 4 calls to Mission</title><path class="area" d="M452.1 351L452.1 361Q452.1 367 446.1 367L419.2 367Q413.2 367 413.2 373L413.2 465Q413.2 471 407.2 471L290.1 471Q284.1 471 284.1 477L284.1 514"/><path d="M452.1 351L452.1 361Q452.1 367 446.1 367L419.2 367Q413.2 367 413.2 373L413.2 465Q413.2 471 407.2 471L290.1 471Q284.1 471 284.1 477L284.1 514"/><path class="head" d="M279.6 505L284.1 514L288.6 505"/><rect class="under" x="390" y="428" width="46.3" height="18" rx="2"/><text x="413.2" y="441">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-remote-commands+ARCH-protocol" data-ends="12 26"><title>Remote Commands uses Messages of Protocol: 2 calls to Protocol</title><path class="area" d="M466.1 351L466.1 361Q466.1 367 470.8 367L470.8 367Q475.5 367 475.5 373L475.5 456Q475.5 462 469.5 462L434.2 462Q428.2 462 428.2 468L428.2 514"/><path d="M466.1 351L466.1 361Q466.1 367 470.8 367L470.8 367Q475.5 367 475.5 373L475.5 456Q475.5 462 469.5 462L434.2 462Q428.2 462 428.2 468L428.2 514"/><path class="head" d="M423.7 505L428.2 514L432.7 505"/><rect class="under" x="452.3" y="428" width="46.3" height="18" rx="2"/><text x="475.5" y="441">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-remote-commands+ARCH-safe-state" data-ends="12 29"><title>Remote Commands uses SafeState of Safe State: 3 calls to Safe State</title><path class="area" d="M494.1 351L494.1 361Q494.1 367 500.1 367L532.3 367Q538.3 367 538.3 373L538.3 456Q538.3 462 544.3 462L551 462Q557 462 557 468L557 577Q557 583 563 583L571.8 583Q577.8 583 577.8 589L577.8 697Q577.8 703 571.8 703L550.7 703Q544.7 703 544.7 709L544.7 756Q544.7 762 549.7 762L549.7 762Q554.6 762 554.6 768L554.6 1029Q554.6 1035 548.6 1035L497 1035Q491 1035 491 1041L491 1123Q491 1129 487.5 1129L487.5 1129Q484.1 1129 484.1 1135L484.1 1225Q484.1 1231 480 1231L480 1231Q476 1231 476 1237L476 1293Q476 1299 471.8 1299L471.8 1299Q467.6 1299 467.6 1305L467.6 1351"/><path d="M494.1 351L494.1 361Q494.1 367 500.1 367L532.3 367Q538.3 367 538.3 373L538.3 456Q538.3 462 544.3 462L551 462Q557 462 557 468L557 577Q557 583 563 583L571.8 583Q577.8 583 577.8 589L577.8 697Q577.8 703 571.8 703L550.7 703Q544.7 703 544.7 709L544.7 756Q544.7 762 549.7 762L549.7 762Q554.6 762 554.6 768L554.6 1029Q554.6 1035 548.6 1035L497 1035Q491 1035 491 1041L491 1123Q491 1129 487.5 1129L487.5 1129Q484.1 1129 484.1 1135L484.1 1225Q484.1 1231 480 1231L480 1231Q476 1231 476 1237L476 1293Q476 1299 471.8 1299L471.8 1299Q467.6 1299 467.6 1305L467.6 1351"/><path class="head" d="M463.1 1342L467.6 1351L472.1 1342"/><rect class="under" x="531.5" y="809" width="46.3" height="18" rx="2"/><text x="554.6" y="822">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-board" data-ends="14 17"><title>Scheduler uses Board of Board: 1 call to Board</title><path class="area" d="M522.9 60L522.9 70Q522.9 76 528.9 76L701.6 76Q707.6 76 707.6 82L707.6 156Q707.6 162 713.6 162L781.7 162Q787.7 162 787.7 168L787.7 268Q787.7 274 793.7 274L838.4 274Q844.4 274 844.4 280L844.4 361Q844.4 367 850.4 367L894.9 367Q900.9 367 900.9 373L900.9 456Q900.9 462 906.9 462L951.3 462Q957.3 462 957.3 468L957.3 568Q957.3 574 963.3 574L1005.4 574Q1011.4 574 1011.4 580L1011.4 688Q1011.4 694 1005.4 694L988.4 694Q982.4 694 982.4 700L982.4 756Q982.4 762 976.4 762L959.4 762Q953.4 762 953.4 768L953.4 850Q953.4 856 947.4 856L930.4 856Q924.4 856 924.4 862L924.4 943Q924.4 949 918.4 949L901.6 949Q895.6 949 895.6 955L895.6 1011Q895.6 1017 889.6 1017L873 1017Q867 1017 867 1023L867 1123Q867 1129 861 1129L844.6 1129Q838.6 1129 838.6 1135L838.6 1225Q838.6 1231 832.6 1231L816.4 1231Q810.4 1231 810.4 1237L810.4 1293Q810.4 1299 804.4 1299L788.5 1299Q782.5 1299 782.5 1305L782.5 1414Q782.5 1420 776.5 1420L760.8 1420Q754.8 1420 754.8 1426L754.8 1525Q754.8 1531 748.8 1531L701.4 1531Q695.4 1531 695.4 1537L695.4 1611Q695.4 1617 689.4 1617L554.9 1617Q548.9 1617 548.9 1623L548.9 1642"/><path d="M522.9 60L522.9 70Q522.9 76 528.9 76L701.6 76Q707.6 76 707.6 82L707.6 156Q707.6 162 713.6 162L781.7 162Q787.7 162 787.7 168L787.7 268Q787.7 274 793.7 274L838.4 274Q844.4 274 844.4 280L844.4 361Q844.4 367 850.4 367L894.9 367Q900.9 367 900.9 373L900.9 456Q900.9 462 906.9 462L951.3 462Q957.3 462 957.3 468L957.3 568Q957.3 574 963.3 574L1005.4 574Q1011.4 574 1011.4 580L1011.4 688Q1011.4 694 1005.4 694L988.4 694Q982.4 694 982.4 700L982.4 756Q982.4 762 976.4 762L959.4 762Q953.4 762 953.4 768L953.4 850Q953.4 856 947.4 856L930.4 856Q924.4 856 924.4 862L924.4 943Q924.4 949 918.4 949L901.6 949Q895.6 949 895.6 955L895.6 1011Q895.6 1017 889.6 1017L873 1017Q867 1017 867 1023L867 1123Q867 1129 861 1129L844.6 1129Q838.6 1129 838.6 1135L838.6 1225Q838.6 1231 832.6 1231L816.4 1231Q810.4 1231 810.4 1237L810.4 1293Q810.4 1299 804.4 1299L788.5 1299Q782.5 1299 782.5 1305L782.5 1414Q782.5 1420 776.5 1420L760.8 1420Q754.8 1420 754.8 1426L754.8 1525Q754.8 1531 748.8 1531L701.4 1531Q695.4 1531 695.4 1537L695.4 1611Q695.4 1617 689.4 1617L554.9 1617Q548.9 1617 548.9 1623L548.9 1642"/><path class="head" d="M544.4 1633L548.9 1642L553.4 1633"/><rect class="under" x="930.2" y="809" width="46.3" height="18" rx="2"/><text x="953.4" y="822">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-drive-gate" data-ends="14 19"><title>Scheduler uses DriveRequest of Drive Gate: 2 calls to Drive Gate</title><path class="area" d="M494.9 60L494.9 88Q494.9 94 500.9 94L555.7 94Q561.7 94 561.7 100L561.7 156Q561.7 162 567.7 162L591.6 162Q597.6 162 597.6 168L597.6 268Q597.6 274 601.9 274L601.9 274Q606.3 274 606.3 280L606.3 361Q606.3 367 608.5 367L608.5 367Q610.8 367 610.8 373L610.8 456Q610.8 462 612.9 462L612.9 462Q615.1 462 615.1 468L615.1 568Q615.1 574 617.6 574L617.6 574Q620.1 574 620.1 580L620.1 688Q620.1 694 622.6 694L622.6 694Q625 694 625 700L625 1020Q625 1026 619 1026L586.3 1026Q580.3 1026 580.3 1032L580.3 1069"/><path d="M494.9 60L494.9 88Q494.9 94 500.9 94L555.7 94Q561.7 94 561.7 100L561.7 156Q561.7 162 567.7 162L591.6 162Q597.6 162 597.6 168L597.6 268Q597.6 274 601.9 274L601.9 274Q606.3 274 606.3 280L606.3 361Q606.3 367 608.5 367L608.5 367Q610.8 367 610.8 373L610.8 456Q610.8 462 612.9 462L612.9 462Q615.1 462 615.1 468L615.1 568Q615.1 574 617.6 574L617.6 574Q620.1 574 620.1 580L620.1 688Q620.1 694 622.6 694L622.6 694Q625 694 625 700L625 1020Q625 1026 619 1026L586.3 1026Q580.3 1026 580.3 1032L580.3 1069"/><path class="head" d="M575.8 1060L580.3 1069L584.8 1060"/><rect class="under" x="592" y="527" width="46.3" height="18" rx="2"/><text x="615.1" y="540">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-health-monitor" data-ends="14 20"><title>Scheduler uses Heartbeat of Health Monitor: 2 calls to Health Monitor</title><path class="area" d="M410.9 60L410.9 70Q410.9 76 404.9 76L233.1 76Q227.1 76 227.1 82L227.1 156Q227.1 162 221.1 162L153.1 162Q147.1 162 147.1 168L147.1 268Q147.1 274 141.1 274L92.1 274Q86.1 274 86.1 280L86.1 361Q86.1 367 80.1 367L77.2 367Q71.2 367 71.2 373L71.2 456Q71.2 462 65.2 462L62.2 462Q56.2 462 56.2 468L56.2 568Q56.2 574 51.6 574L51.6 574Q46.9 574 46.9 580L46.9 688Q46.9 694 42.2 694L42.2 694Q37.5 694 37.5 700L37.5 756Q37.5 762 32.8 762L32.8 762Q28.1 762 28.1 768L28.1 850Q28.1 856 23.3 856L23.3 856Q18.6 856 18.6 862L18.6 943Q18.6 949 13.8 949L13.8 949Q9 949 9 955L9 1011Q9 1017 15 1017L118.7 1017Q124.7 1017 124.7 1023L124.7 1069"/><path d="M410.9 60L410.9 70Q410.9 76 404.9 76L233.1 76Q227.1 76 227.1 82L227.1 156Q227.1 162 221.1 162L153.1 162Q147.1 162 147.1 168L147.1 268Q147.1 274 141.1 274L92.1 274Q86.1 274 86.1 280L86.1 361Q86.1 367 80.1 367L77.2 367Q71.2 367 71.2 373L71.2 456Q71.2 462 65.2 462L62.2 462Q56.2 462 56.2 468L56.2 568Q56.2 574 51.6 574L51.6 574Q46.9 574 46.9 580L46.9 688Q46.9 694 42.2 694L42.2 694Q37.5 694 37.5 700L37.5 756Q37.5 762 32.8 762L32.8 762Q28.1 762 28.1 768L28.1 850Q28.1 856 23.3 856L23.3 856Q18.6 856 18.6 862L18.6 943Q18.6 949 13.8 949L13.8 949Q9 949 9 955L9 1011Q9 1017 15 1017L118.7 1017Q124.7 1017 124.7 1023L124.7 1069"/><path class="head" d="M120.2 1060L124.7 1069L129.2 1060"/><rect class="under" x="33.1" y="527" width="46.3" height="18" rx="2"/><text x="56.2" y="540">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-mission" data-ends="14 21"><title>Scheduler uses Mission of Mission: 2 calls to Mission</title><path class="area" d="M438.9 60L438.9 88Q438.9 94 432.9 94L375.5 94Q369.5 94 369.5 100L369.5 174Q369.5 180 363.5 180L331.8 180Q325.8 180 325.8 186L325.8 268Q325.8 274 322 274L322 274Q318.3 274 318.3 280L318.3 361Q318.3 367 314.5 367L314.5 367Q310.7 367 310.7 373L310.7 483Q310.7 489 304.7 489L276.1 489Q270.1 489 270.1 495L270.1 514"/><path d="M438.9 60L438.9 88Q438.9 94 432.9 94L375.5 94Q369.5 94 369.5 100L369.5 174Q369.5 180 363.5 180L331.8 180Q325.8 180 325.8 186L325.8 268Q325.8 274 322 274L322 274Q318.3 274 318.3 280L318.3 361Q318.3 367 314.5 367L314.5 367Q310.7 367 310.7 373L310.7 483Q310.7 489 304.7 489L276.1 489Q270.1 489 270.1 495L270.1 514"/><path class="head" d="M265.6 505L270.1 514L274.6 505"/><rect class="under" x="302.6" y="227" width="46.3" height="18" rx="2"/><text x="325.8" y="240">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-navigation" data-ends="14 23"><title>Scheduler uses Navigation of Navigation: 2 calls to Navigation</title><path class="area" d="M452.9 60L452.9 97Q452.9 103 446.9 103L397.2 103Q391.2 103 391.2 109L391.2 183Q391.2 189 385.2 189L371.9 189Q365.9 189 365.9 195L365.9 268Q365.9 274 361.9 274L361.9 274Q357.9 274 357.9 280L357.9 361Q357.9 367 354.4 367L354.4 367Q350.9 367 350.9 373L350.9 456Q350.9 462 348.3 462L348.3 462Q345.6 462 345.6 468L345.6 568Q345.6 574 339.6 574L339.5 574Q333.5 574 333.5 580L333.5 688Q333.5 694 336.5 694L336.5 694Q339.5 694 339.5 700L339.5 765Q339.5 771 333.5 771L307.2 771Q301.2 771 301.2 777L301.2 796"/><path d="M452.9 60L452.9 97Q452.9 103 446.9 103L397.2 103Q391.2 103 391.2 109L391.2 183Q391.2 189 385.2 189L371.9 189Q365.9 189 365.9 195L365.9 268Q365.9 274 361.9 274L361.9 274Q357.9 274 357.9 280L357.9 361Q357.9 367 354.4 367L354.4 367Q350.9 367 350.9 373L350.9 456Q350.9 462 348.3 462L348.3 462Q345.6 462 345.6 468L345.6 568Q345.6 574 339.6 574L339.5 574Q333.5 574 333.5 580L333.5 688Q333.5 694 336.5 694L336.5 694Q339.5 694 339.5 700L339.5 765Q339.5 771 333.5 771L307.2 771Q301.2 771 301.2 777L301.2 796"/><path class="head" d="M296.7 787L301.2 796L305.7 787"/><rect class="under" x="327.7" y="428" width="46.3" height="18" rx="2"/><text x="350.9" y="441">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-obstacle-monitor" data-ends="14 24"><title>Scheduler uses ObstacleWatch of Obstacle Monitor: 2 calls to Obstacle Monitor</title><path class="area" d="M508.9 60L508.9 79Q508.9 85 514.9 85L595.9 85Q601.9 85 601.9 91L601.9 156Q601.9 162 607.9 162L686.6 162Q692.6 162 692.6 168L692.6 214"/><path d="M508.9 60L508.9 79Q508.9 85 514.9 85L595.9 85Q601.9 85 601.9 91L601.9 156Q601.9 162 607.9 162L686.6 162Q692.6 162 692.6 168L692.6 214"/><path class="head" d="M688.1 205L692.6 214L697.1 205"/><rect class="under" x="578.7" y="128" width="46.3" height="18" rx="2"/><text x="601.9" y="141">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-remote-commands" data-ends="14 28"><title>Scheduler uses RemoteCommands of Remote Commands: 2 calls to Remote Commands</title><path class="area" d="M466.9 60L466.9 214"/><path d="M466.9 60L466.9 214"/><path class="head" d="M462.4 205L466.9 214L471.4 205"/><rect class="under" x="446.8" y="128" width="46.3" height="18" rx="2"/><text x="469.9" y="141">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-safe-state" data-ends="14 29"><title>Scheduler uses SafeState of Safe State: 1 call to Safe State</title><path class="area" d="M480.9 60L480.9 97Q480.9 103 486.9 103L537.7 103Q543.7 103 543.7 109L543.7 165Q543.7 171 549.7 171L573.6 171Q579.6 171 579.6 177L579.6 268Q579.6 274 583.9 274L583.9 274Q588.3 274 588.3 280L588.3 361Q588.3 367 585 367L585 367Q581.7 367 581.7 373L581.7 456Q581.7 462 578.3 462L578.3 462Q575 462 575 468L575 568Q575 574 581 574L589.8 574Q595.8 574 595.8 580L595.8 688Q595.8 694 590.4 694L590.4 694Q584.9 694 584.9 700L584.9 756Q584.9 762 590.3 762L590.3 762Q595.6 762 595.6 768L595.6 850Q595.6 856 600.9 856L600.9 856Q606.3 856 606.3 862L606.3 943Q606.3 949 611.6 949L611.6 949Q616.9 949 616.9 955L616.9 1011Q616.9 1017 622.9 1017L663.5 1017Q669.5 1017 669.5 1023L669.5 1123Q669.5 1129 665.8 1129L665.8 1129Q662.2 1129 662.2 1135L662.2 1225Q662.2 1231 656.2 1231L624.6 1231Q618.6 1231 618.6 1237L618.6 1302Q618.6 1308 612.6 1308L501.6 1308Q495.6 1308 495.6 1314L495.6 1351"/><path d="M480.9 60L480.9 97Q480.9 103 486.9 103L537.7 103Q543.7 103 543.7 109L543.7 165Q543.7 171 549.7 171L573.6 171Q579.6 171 579.6 177L579.6 268Q579.6 274 583.9 274L583.9 274Q588.3 274 588.3 280L588.3 361Q588.3 367 585 367L585 367Q581.7 367 581.7 373L581.7 456Q581.7 462 578.3 462L578.3 462Q575 462 575 468L575 568Q575 574 581 574L589.8 574Q595.8 574 595.8 580L595.8 688Q595.8 694 590.4 694L590.4 694Q584.9 694 584.9 700L584.9 756Q584.9 762 590.3 762L590.3 762Q595.6 762 595.6 768L595.6 850Q595.6 856 600.9 856L600.9 856Q606.3 856 606.3 862L606.3 943Q606.3 949 611.6 949L611.6 949Q616.9 949 616.9 955L616.9 1011Q616.9 1017 622.9 1017L663.5 1017Q669.5 1017 669.5 1023L669.5 1123Q669.5 1129 665.8 1129L665.8 1129Q662.2 1129 662.2 1135L662.2 1225Q662.2 1231 656.2 1231L624.6 1231Q618.6 1231 618.6 1237L618.6 1302Q618.6 1308 612.6 1308L501.6 1308Q495.6 1308 495.6 1314L495.6 1351"/><path class="head" d="M491.1 1342L495.6 1351L500.1 1342"/><rect class="under" x="561.7" y="728" width="46.3" height="18" rx="2"/><text x="584.9" y="741">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-scheduler+ARCH-telemetry" data-ends="14 30"><title>Scheduler uses Telemetry of Telemetry: 2 calls to Telemetry</title><path class="area" d="M424.9 60L424.9 79Q424.9 85 418.9 85L335.4 85Q329.4 85 329.4 91L329.4 165Q329.4 171 323.4 171L231.3 171Q225.3 171 225.3 177L225.3 214"/><path d="M424.9 60L424.9 79Q424.9 85 418.9 85L335.4 85Q329.4 85 329.4 91L329.4 165Q329.4 171 323.4 171L231.3 171Q225.3 171 225.3 177L225.3 214"/><path class="head" d="M220.8 205L225.3 214L229.8 205"/><rect class="under" x="306.2" y="128" width="46.3" height="18" rx="2"/><text x="329.4" y="141">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-telemetry+ARCH-battery" data-ends="15 16"><title>Telemetry uses BatteryLevel of Battery: 1 call to Battery</title><path class="area" d="M178.2 351L178.2 370Q178.2 376 172.2 376L138.1 376Q132.1 376 132.1 382L132.1 465Q132.1 471 126.1 471L120.4 471Q114.4 471 114.4 477L114.4 577Q114.4 583 108.4 583L101 583Q95 583 95 589L95 697Q95 703 89 703L86 703Q80 703 80 709L80 756Q80 762 83.6 762L83.6 762Q87.2 762 87.2 768L87.2 1020Q87.2 1026 81.2 1026L60 1026Q54 1026 54 1032L54 1123Q54 1129 49.5 1129L49.5 1129Q44.9 1129 44.9 1135L44.9 1225Q44.9 1231 50.9 1231L81.4 1231Q87.4 1231 87.4 1237L87.4 1302Q87.4 1308 93.4 1308L184.6 1308Q190.6 1308 190.6 1314L190.6 1351"/><path d="M178.2 351L178.2 370Q178.2 376 172.2 376L138.1 376Q132.1 376 132.1 382L132.1 465Q132.1 471 126.1 471L120.4 471Q114.4 471 114.4 477L114.4 577Q114.4 583 108.4 583L101 583Q95 583 95 589L95 697Q95 703 89 703L86 703Q80 703 80 709L80 756Q80 762 83.6 762L83.6 762Q87.2 762 87.2 768L87.2 1020Q87.2 1026 81.2 1026L60 1026Q54 1026 54 1032L54 1123Q54 1129 49.5 1129L49.5 1129Q44.9 1129 44.9 1135L44.9 1225Q44.9 1231 50.9 1231L81.4 1231Q87.4 1231 87.4 1237L87.4 1302Q87.4 1308 93.4 1308L184.6 1308Q190.6 1308 190.6 1314L190.6 1351"/><path class="head" d="M186.1 1342L190.6 1351L195.1 1342"/><rect class="under" x="64" y="809" width="46.3" height="18" rx="2"/><text x="87.2" y="822">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-telemetry+ARCH-board" data-ends="15 17"><title>Telemetry uses Board of Board: 1 call to Board</title><path class="area" d="M164.2 351L164.2 361Q164.2 367 158.2 367L120.1 367Q114.1 367 114.1 373L114.1 456Q114.1 462 108.1 462L102.4 462Q96.4 462 96.4 468L96.4 568Q96.4 574 90.4 574L83 574Q77 574 77 580L77 688Q77 694 71 694L68 694Q62 694 62 700L62 756Q62 762 56 762L53 762Q47 762 47 768L47 1020Q47 1026 41.5 1026L41.5 1026Q36 1026 36 1032L36 1123Q36 1129 31.5 1129L31.5 1129Q26.9 1129 26.9 1135L26.9 1234Q26.9 1240 32.9 1240L63.4 1240Q69.4 1240 69.4 1246L69.4 1311Q69.4 1317 75.4 1317L109.3 1317Q115.3 1317 115.3 1323L115.3 1405Q115.3 1411 121.3 1411L162.8 1411Q168.8 1411 168.8 1417L168.8 1507Q168.8 1513 174.8 1513L245.4 1513Q251.4 1513 251.4 1519L251.4 1611Q251.4 1617 257.4 1617L444.9 1617Q450.9 1617 450.9 1623L450.9 1642"/><path d="M164.2 351L164.2 361Q164.2 367 158.2 367L120.1 367Q114.1 367 114.1 373L114.1 456Q114.1 462 108.1 462L102.4 462Q96.4 462 96.4 468L96.4 568Q96.4 574 90.4 574L83 574Q77 574 77 580L77 688Q77 694 71 694L68 694Q62 694 62 700L62 756Q62 762 56 762L53 762Q47 762 47 768L47 1020Q47 1026 41.5 1026L41.5 1026Q36 1026 36 1032L36 1123Q36 1129 31.5 1129L31.5 1129Q26.9 1129 26.9 1135L26.9 1234Q26.9 1240 32.9 1240L63.4 1240Q69.4 1240 69.4 1246L69.4 1311Q69.4 1317 75.4 1317L109.3 1317Q115.3 1317 115.3 1323L115.3 1405Q115.3 1411 121.3 1411L162.8 1411Q168.8 1411 168.8 1417L168.8 1507Q168.8 1513 174.8 1513L245.4 1513Q251.4 1513 251.4 1519L251.4 1611Q251.4 1617 257.4 1617L444.9 1617Q450.9 1617 450.9 1623L450.9 1642"/><path class="head" d="M446.4 1633L450.9 1642L455.4 1633"/><rect class="under" x="26" y="983" width="46.3" height="18" rx="2"/><text x="49.2" y="996">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-telemetry+ARCH-mission" data-ends="15 21"><title>Telemetry uses Mission of Mission: 1 call to Mission</title><path class="area" d="M220.2 351L220.2 397Q220.2 403 214.3 403L214.3 403Q208.3 403 208.3 409L208.3 456Q208.3 462 214.3 462L250.1 462Q256.1 462 256.1 468L256.1 514"/><path d="M220.2 351L220.2 397Q220.2 403 214.3 403L214.3 403Q208.3 403 208.3 409L208.3 456Q208.3 462 214.3 462L250.1 462Q256.1 462 256.1 468L256.1 514"/><path class="head" d="M251.6 505L256.1 514L260.6 505"/><rect class="under" x="185.1" y="428" width="46.3" height="18" rx="2"/><text x="208.3" y="441">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-telemetry+ARCH-odometry" data-ends="15 25"><title>Telemetry uses Position of Odometry: 1 call to Odometry</title><path class="area" d="M192.2 351L192.2 379Q192.2 385 186.2 385L156.1 385Q150.1 385 150.1 391L150.1 474Q150.1 480 144.1 480L138.4 480Q132.4 480 132.4 486L132.4 586Q132.4 592 126.4 592L119 592Q113 592 113 598L113 688Q113 694 116.6 694L116.6 694Q120.2 694 120.2 700L120.2 756Q120.2 762 123.7 762L123.7 762Q127.3 762 127.3 768L127.3 850Q127.3 856 131.1 856L131.1 856Q134.8 856 134.8 862L134.8 943Q134.8 949 138.5 949L138.5 949Q142.3 949 142.3 955L142.3 1029Q142.3 1035 148.3 1035L289.8 1035Q295.8 1035 295.8 1041L295.8 1069"/><path d="M192.2 351L192.2 379Q192.2 385 186.2 385L156.1 385Q150.1 385 150.1 391L150.1 474Q150.1 480 144.1 480L138.4 480Q132.4 480 132.4 486L132.4 586Q132.4 592 126.4 592L119 592Q113 592 113 598L113 688Q113 694 116.6 694L116.6 694Q120.2 694 120.2 700L120.2 756Q120.2 762 123.7 762L123.7 762Q127.3 762 127.3 768L127.3 850Q127.3 856 131.1 856L131.1 856Q134.8 856 134.8 862L134.8 943Q134.8 949 138.5 949L138.5 949Q142.3 949 142.3 955L142.3 1029Q142.3 1035 148.3 1035L289.8 1035Q295.8 1035 295.8 1041L295.8 1069"/><path class="head" d="M291.3 1060L295.8 1069L300.3 1060"/><rect class="under" x="97" y="728" width="46.3" height="18" rx="2"/><text x="120.2" y="741">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-telemetry+ARCH-protocol" data-ends="15 26"><title>Telemetry uses Messages of Protocol: 1 call to Protocol</title><path class="area" d="M234.2 351L234.2 361Q234.2 367 240.2 367L264.6 367Q270.6 367 270.6 373L270.6 474Q270.6 480 276.6 480L408.2 480Q414.2 480 414.2 486L414.2 514"/><path d="M234.2 351L234.2 361Q234.2 367 240.2 367L264.6 367Q270.6 367 270.6 373L270.6 474Q270.6 480 276.6 480L408.2 480Q414.2 480 414.2 486L414.2 514"/><path class="head" d="M409.7 505L414.2 514L418.7 505"/><rect class="under" x="247.4" y="428" width="46.3" height="18" rx="2"/><text x="270.6" y="441">«use»</text></g>
+<g class="arrow" data-connections="c-ARCH-telemetry+ARCH-safe-state" data-ends="15 29"><title>Telemetry uses SafeState of Safe State: 1 call to Safe State</title><path class="area" d="M206.2 351L206.2 388Q206.2 394 200.2 394L174.1 394Q168.1 394 168.1 400L168.1 483Q168.1 489 162.1 489L156.4 489Q150.4 489 150.4 495L150.4 595Q150.4 601 144.4 601L137 601Q131 601 131 607L131 688Q131 694 137 694L154.3 694Q160.3 694 160.3 700L160.3 756Q160.3 762 163.9 762L163.9 762Q167.5 762 167.5 768L167.5 1020Q167.5 1026 173.5 1026L203.3 1026Q209.3 1026 209.3 1032L209.3 1132Q209.3 1138 215.3 1138L242.2 1138Q248.2 1138 248.2 1144L248.2 1234Q248.2 1240 254.2 1240L277.7 1240Q283.7 1240 283.7 1246L283.7 1302Q283.7 1308 289.7 1308L433.6 1308Q439.6 1308 439.6 1314L439.6 1351"/><path d="M206.2 351L206.2 388Q206.2 394 200.2 394L174.1 394Q168.1 394 168.1 400L168.1 483Q168.1 489 162.1 489L156.4 489Q150.4 489 150.4 495L150.4 595Q150.4 601 144.4 601L137 601Q131 601 131 607L131 688Q131 694 137 694L154.3 694Q160.3 694 160.3 700L160.3 756Q160.3 762 163.9 762L163.9 762Q167.5 762 167.5 768L167.5 1020Q167.5 1026 173.5 1026L203.3 1026Q209.3 1026 209.3 1032L209.3 1132Q209.3 1138 215.3 1138L242.2 1138Q248.2 1138 248.2 1144L248.2 1234Q248.2 1240 254.2 1240L277.7 1240Q283.7 1240 283.7 1246L283.7 1302Q283.7 1308 289.7 1308L433.6 1308Q439.6 1308 439.6 1314L439.6 1351"/><path class="head" d="M435.1 1342L439.6 1351L444.1 1342"/><rect class="under" x="144.3" y="809" width="46.3" height="18" rx="2"/><text x="167.5" y="822">«use»</text></g>
+<a data-box="0" class="box t2" href="#a-ARCH-battery"><title>Battery</title><rect class="outer" x="185.8" y="1445" width="147.8" height="52" rx="3"/><text x="259.7" y="1469">Battery</text><text class="small" x="259.7" y="1486">(from Drivers)</text><path class="sign" d="M333.6 1445m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="1" class="box t2" href="#a-ARCH-board"><title>Board</title><rect class="outer" x="426" y="1718" width="147.8" height="52" rx="3"/><text x="499.9" y="1742">Board</text><text class="small" x="499.9" y="1759">(from Drivers)</text><path class="sign" d="M573.8 1718m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="2" class="box t2" href="#a-ARCH-bumper"><title>Bumper</title><rect class="outer" x="674" y="626" width="147.8" height="52" rx="3"/><text x="747.9" y="650">Bumper</text><text class="small" x="747.9" y="667">(from Drivers)</text><path class="sign" d="M821.9 626m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="3" class="box t2" href="#a-ARCH-drive-gate"><title>Drive Gate</title><rect class="outer" x="501.1" y="1163" width="144.1" height="52" rx="3"/><text x="573.1" y="1187">Drive Gate</text><text class="small" x="573.1" y="1204">(from Safety)</text><path class="sign" d="M645.2 1163m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="4" class="box t2" href="#a-ARCH-health-monitor"><title>Health Monitor</title><rect class="outer" x="61.9" y="1163" width="169.3" height="52" rx="3"/><text x="146.6" y="1187">Health Monitor</text><text class="small" x="146.6" y="1204">(from Safety)</text><path class="sign" d="M231.2 1163m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="5" class="box t2" href="#a-ARCH-mission"><title>Mission</title><rect class="outer" x="148" y="626" width="168.5" height="52" rx="3"/><text x="232.3" y="650">Mission</text><text class="small" x="232.3" y="667">(from Application)</text><path class="sign" d="M316.5 626m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="6" class="box t2" href="#a-ARCH-motor-driver"><title>Motor Driver</title><rect class="outer" x="545.7" y="1445" width="156.1" height="52" rx="3"/><text x="623.8" y="1469">Motor Driver</text><text class="small" x="623.8" y="1486">(from Drivers)</text><path class="sign" d="M701.8 1445m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="7" class="box t2" href="#a-ARCH-navigation"><title>Navigation</title><rect class="outer" x="229.5" y="881" width="168.5" height="52" rx="3"/><text x="313.8" y="905">Navigation</text><text class="small" x="313.8" y="922">(from Application)</text><path class="sign" d="M398 881m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="8" class="box t2" href="#a-ARCH-obstacle-monitor"><title>Obstacle Monitor</title><rect class="outer" x="626.4" y="299" width="186.1" height="52" rx="3"/><text x="719.4" y="323">Obstacle Monitor</text><text class="small" x="719.4" y="340">(from Safety)</text><path class="sign" d="M812.5 299m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="9" class="box t2" href="#a-ARCH-odometry"><title>Odometry</title><rect class="outer" x="283.2" y="1163" width="147.8" height="52" rx="3"/><text x="357.1" y="1187">Odometry</text><text class="small" x="357.1" y="1204">(from Drivers)</text><path class="sign" d="M431.1 1163m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="10" class="box t2" href="#a-ARCH-protocol"><title>Protocol</title><rect class="outer" x="350.5" y="626" width="192.3" height="52" rx="3"/><text x="446.7" y="650">Protocol</text><text class="small" x="446.7" y="667">(from Communication)</text><path class="sign" d="M542.8 626m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="11" class="box t2" href="#a-ARCH-range-sensor"><title>Range Sensor</title><rect class="outer" x="837.9" y="626" width="156.5" height="52" rx="3"/><text x="916.1" y="650">Range Sensor</text><text class="small" x="916.1" y="667">(from Drivers)</text><path class="sign" d="M994.4 626m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="12" class="box t2" href="#a-ARCH-remote-commands"><title>Remote Commands</title><rect class="outer" x="374.9" y="299" width="196.4" height="52" rx="3"/><text x="473.1" y="323">Remote Commands</text><text class="small" x="473.1" y="340">(from Communication)</text><path class="sign" d="M571.3 299m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="13" class="box t2" href="#a-ARCH-safe-state"><title>Safe State</title><rect class="outer" x="385.6" y="1445" width="144.1" height="52" rx="3"/><text x="457.7" y="1469">Safe State</text><text class="small" x="457.7" y="1486">(from Safety)</text><path class="sign" d="M529.7 1445m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="14" class="box t2" href="#a-ARCH-scheduler"><title>Scheduler</title><rect class="outer" x="382.6" y="8" width="168.5" height="52" rx="3"/><text x="466.9" y="32">Scheduler</text><text class="small" x="466.9" y="49">(from Application)</text><path class="sign" d="M551.2 8m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="15" class="box t2" href="#a-ARCH-telemetry"><title>Telemetry</title><rect class="outer" x="103.1" y="299" width="192.3" height="52" rx="3"/><text x="199.2" y="323">Telemetry</text><text class="small" x="199.2" y="340">(from Communication)</text><path class="sign" d="M295.4 299m-18 5h12v12h-12zm-3 2h6v3h-6zm0 5h6v3h-6z"/></a>
+<a data-box="16" class="box t5" href="#a-ARCH-battery"><title>BatteryLevel, provided by Battery</title><rect class="outer" x="132.3" y="1351" width="144.5" height="44" rx="3"/><text class="small" x="204.6" y="1368">«interface»</text><text x="204.6" y="1385">BatteryLevel</text><path class="sign" d="M276.9 1351m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="17" class="box t5" href="#a-ARCH-board"><title>Board, provided by Board</title><rect class="outer" x="438.9" y="1642" width="122" height="44" rx="3"/><text class="small" x="499.9" y="1659">«interface»</text><text x="499.9" y="1676">Board</text><path class="sign" d="M560.9 1642m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="18" class="box t5" href="#a-ARCH-bumper"><title>Contact, provided by Bumper</title><rect class="outer" x="690.3" y="514" width="117" height="44" rx="3"/><text class="small" x="748.8" y="531">«interface»</text><text x="748.8" y="548">Contact</text><path class="sign" d="M807.3 514m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="19" class="box t5" href="#a-ARCH-drive-gate"><title>DriveRequest, provided by Drive Gate</title><rect class="outer" x="508" y="1069" width="144.5" height="44" rx="3"/><text class="small" x="580.3" y="1086">«interface»</text><text x="580.3" y="1103">DriveRequest</text><path class="sign" d="M652.5 1069m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="20" class="box t5" href="#a-ARCH-health-monitor"><title>Heartbeat, provided by Health Monitor</title><rect class="outer" x="71" y="1069" width="121.3" height="44" rx="3"/><text class="small" x="131.7" y="1086">«interface»</text><text x="131.7" y="1103">Heartbeat</text><path class="sign" d="M192.3 1069m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="21" class="box t5" href="#a-ARCH-mission"><title>Mission, provided by Mission</title><rect class="outer" x="211.6" y="514" width="117" height="44" rx="3"/><text class="small" x="270.1" y="531">«interface»</text><text x="270.1" y="548">Mission</text><path class="sign" d="M328.6 514m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="22" class="box t5" href="#a-ARCH-motor-driver"><title>MotorControl, provided by Motor Driver</title><rect class="outer" x="545.1" y="1351" width="147.7" height="44" rx="3"/><text class="small" x="619" y="1368">«interface»</text><text x="619" y="1385">MotorControl</text><path class="sign" d="M692.8 1351m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="23" class="box t5" href="#a-ARCH-navigation"><title>Navigation, provided by Navigation</title><rect class="outer" x="233" y="796" width="122.4" height="44" rx="3"/><text class="small" x="294.2" y="813">«interface»</text><text x="294.2" y="830">Navigation</text><path class="sign" d="M355.4 796m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="24" class="box t5" href="#a-ARCH-obstacle-monitor"><title>ObstacleWatch, provided by Obstacle Monitor</title><rect class="outer" x="614.6" y="214" width="156.1" height="44" rx="3"/><text class="small" x="692.6" y="231">«interface»</text><text x="692.6" y="248">ObstacleWatch</text><path class="sign" d="M770.7 214m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="25" class="box t5" href="#a-ARCH-odometry"><title>Position, provided by Odometry</title><rect class="outer" x="244.3" y="1069" width="117" height="44" rx="3"/><text class="small" x="302.8" y="1086">«interface»</text><text x="302.8" y="1103">Position</text><path class="sign" d="M361.4 1069m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="26" class="box t5" href="#a-ARCH-protocol"><title>Messages, provided by Protocol</title><rect class="outer" x="362.6" y="514" width="117" height="44" rx="3"/><text class="small" x="421.2" y="531">«interface»</text><text x="421.2" y="548">Messages</text><path class="sign" d="M479.7 514m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="27" class="box t5" href="#a-ARCH-range-sensor"><title>Distance, provided by Range Sensor</title><rect class="outer" x="823.3" y="514" width="117" height="44" rx="3"/><text class="small" x="881.8" y="531">«interface»</text><text x="881.8" y="548">Distance</text><path class="sign" d="M940.3 514m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="28" class="box t5" href="#a-ARCH-remote-commands"><title>RemoteCommands, provided by Remote Commands</title><rect class="outer" x="382.9" y="214" width="179.7" height="44" rx="3"/><text class="small" x="472.7" y="231">«interface»</text><text x="472.7" y="248">RemoteCommands</text><path class="sign" d="M562.6 214m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="29" class="box t5" href="#a-ARCH-safe-state"><title>SafeState, provided by Safe State</title><rect class="outer" x="406.1" y="1351" width="123" height="44" rx="3"/><text class="small" x="467.6" y="1368">«interface»</text><text x="467.6" y="1385">SafeState</text><path class="sign" d="M529.1 1351m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+<a data-box="30" class="box t5" href="#a-ARCH-telemetry"><title>Telemetry, provided by Telemetry</title><rect class="outer" x="164.1" y="214" width="122.5" height="44" rx="3"/><text class="small" x="225.3" y="231">«interface»</text><text x="225.3" y="248">Telemetry</text><path class="sign" d="M286.6 214m-15 11a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"/></a>
+</svg></div>
+<aside class="panel" aria-label="Details of the UML component diagram" hidden><div role="status"></div><div></div></aside>
+<ul class="legend">
+<li><svg aria-hidden="true" width="44" height="12"><g class="line"><path class="area"/><path d="M0 6H30"/><path class="head" d="M42 6l-12 -5v10z"/></g></svg> provides the interface</li>
+<li><svg aria-hidden="true" width="44" height="12"><g class="arrow"><path class="area"/><path d="M0 6H42"/><path class="head" d="M33 1.5L42 6L33 10.5"/></g></svg> may use the interface</li>
+<li><svg aria-hidden="true" width="44" height="12"><g class="arrow drift"><path class="area"/><path d="M0 6H42"/><path class="head" d="M33 1.5L42 6L33 10.5"/></g></svg> used by the code, but not declared: drift</li>
+</ul>
+</div>
+</div>
+<div class="view" id="view-classes">
+<h3>UML class diagram</h3>
+<p class="muted">The C++ classes of one element as the code declares them, and the classes of others that they use. Classes that only hold data are left out.</p>
+<p>None: Trellis found no C++ classes with functions.</p>
+</div>
+<div class="view" id="view-blocks">
+<h3>SysML block definition diagram</h3>
+<p class="muted">What the system is made of, and the interfaces that each block provides and requires.</p>
+<div class="board pan uml">
+<div class="tools" hidden>
+<button type="button" data-fit>Fit to page</button>
+<button type="button" data-full hidden>Full screen</button>
+<button type="button" data-zoom="-1" aria-label="Zoom out">−</button>
+<button type="button" data-zoom="1" aria-label="Zoom in">+</button>
+</div>
+<div class="canvas"><svg role="group" aria-label="SysML block definition diagram" width="898" height="931" viewBox="0 0 898 931">
+<a class="box t2" href="#a-ARCH-application"><title>Application</title><rect class="outer" x="30" y="88" width="115.2" height="44" rx="3"/><text class="small" x="87.6" y="105">«block»</text><text x="87.6" y="122">Application</text></a>
+<a class="box t2" href="#a-ARCH-mission"><title>Mission</title><rect class="outer" x="65" y="160" width="114.2" height="154" rx="3"/><text class="small" x="122.1" y="177">«block»</text><text x="122.1" y="194">Mission</text><text class="small" x="122.1" y="219">provides</text><text class="item left" x="77" y="235">Mission</text><text class="small" x="122.1" y="258">requires</text><text class="item left" x="77" y="274">Navigation</text><text class="item left" x="77" y="290">BatteryLevel</text><text class="item left" x="77" y="306">SafeState</text><path class="rule" d="M65 204h114.2"/><path class="rule" d="M65 243h114.2"/></a>
+<a class="box t2" href="#a-ARCH-navigation"><title>Navigation</title><rect class="outer" x="65" y="328" width="114.2" height="154" rx="3"/><text class="small" x="122.1" y="345">«block»</text><text x="122.1" y="362">Navigation</text><text class="small" x="122.1" y="387">provides</text><text class="item left" x="77" y="403">Navigation</text><text class="small" x="122.1" y="426">requires</text><text class="item left" x="77" y="442">Position</text><text class="item left" x="77" y="458">DriveRequest</text><text class="item left" x="77" y="474">Heartbeat</text><path class="rule" d="M65 372h114.2"/><path class="rule" d="M65 411h114.2"/></a>
+<a class="box t2" href="#a-ARCH-scheduler"><title>Scheduler</title><rect class="outer" x="65" y="496" width="144.3" height="211" rx="3"/><text class="small" x="137.1" y="513">«block»</text><text x="137.1" y="530">Scheduler</text><text class="small" x="137.1" y="555">requires</text><text class="item left" x="77" y="571">Mission</text><text class="item left" x="77" y="587">Navigation</text><text class="item left" x="77" y="603">DriveRequest</text><text class="item left" x="77" y="619">ObstacleWatch</text><text class="item left" x="77" y="635">Heartbeat</text><text class="item left" x="77" y="651">SafeState</text><text class="item left" x="77" y="667">RemoteCommands</text><text class="item left" x="77" y="683">Telemetry</text><text class="item left" x="77" y="699">Board</text><path class="rule" d="M65 540h144.3"/></a>
+<g class="line solid"><title>Application is made of Mission, Navigation, Scheduler</title><path class="area" d="M43 132L43 180L65 180M43 132L43 348L65 348M43 132L43 516L65 516"/><path d="M43 132L43 180L65 180M43 132L43 348L65 348M43 132L43 516L65 516"/><path class="diamond" d="M43 132l5 8l-5 8l-5 -8z"/></g>
+<a class="box t2" href="#a-ARCH-communication"><title>Communication</title><rect class="outer" x="245.3" y="88" width="145.4" height="44" rx="3"/><text class="small" x="318" y="105">«block»</text><text x="318" y="122">Communication</text></a>
+<a class="box t2" href="#a-ARCH-protocol"><title>Protocol</title><rect class="outer" x="280.3" y="160" width="110" height="83" rx="3"/><text class="small" x="335.3" y="177">«block»</text><text x="335.3" y="194">Protocol</text><text class="small" x="335.3" y="219">provides</text><text class="item left" x="292.3" y="235">Messages</text><path class="rule" d="M280.3 204h110"/></a>
+<a class="box t2" href="#a-ARCH-remote-commands"><title>Remote Commands</title><rect class="outer" x="280.3" y="257" width="172.4" height="170" rx="3"/><text class="small" x="366.5" y="274">«block»</text><text x="366.5" y="291">Remote Commands</text><text class="small" x="366.5" y="316">provides</text><text class="item left" x="292.3" y="332">RemoteCommands</text><text class="small" x="366.5" y="355">requires</text><text class="item left" x="292.3" y="371">Messages</text><text class="item left" x="292.3" y="387">Board</text><text class="item left" x="292.3" y="403">Mission</text><text class="item left" x="292.3" y="419">SafeState</text><path class="rule" d="M280.3 301h172.4"/><path class="rule" d="M280.3 340h172.4"/></a>
+<a class="box t2" href="#a-ARCH-telemetry"><title>Telemetry</title><rect class="outer" x="280.3" y="441" width="114.2" height="202" rx="3"/><text class="small" x="337.4" y="458">«block»</text><text x="337.4" y="475">Telemetry</text><text class="small" x="337.4" y="500">provides</text><text class="item left" x="292.3" y="516">Telemetry</text><text class="small" x="337.4" y="539">requires</text><text class="item left" x="292.3" y="555">Messages</text><text class="item left" x="292.3" y="571">Board</text><text class="item left" x="292.3" y="587">Mission</text><text class="item left" x="292.3" y="603">Position</text><text class="item left" x="292.3" y="619">BatteryLevel</text><text class="item left" x="292.3" y="635">SafeState</text><path class="rule" d="M280.3 485h114.2"/><path class="rule" d="M280.3 524h114.2"/></a>
+<g class="line solid"><title>Communication is made of Protocol, Remote Commands, Telemetry</title><path class="area" d="M258.3 132L258.3 180L280.3 180M258.3 132L258.3 277L280.3 277M258.3 132L258.3 461L280.3 461"/><path d="M258.3 132L258.3 180L280.3 180M258.3 132L258.3 277L280.3 277M258.3 132L258.3 461L280.3 461"/><path class="diamond" d="M258.3 132l5 8l-5 8l-5 -8z"/></g>
+<a class="box t2" href="#a-ARCH-drivers"><title>Drivers</title><rect class="outer" x="488.7" y="88" width="110" height="44" rx="3"/><text class="small" x="543.7" y="105">«block»</text><text x="543.7" y="122">Drivers</text></a>
+<a class="box t2" href="#a-ARCH-battery"><title>Battery</title><rect class="outer" x="523.7" y="160" width="114.2" height="122" rx="3"/><text class="small" x="580.8" y="177">«block»</text><text x="580.8" y="194">Battery</text><text class="small" x="580.8" y="219">provides</text><text class="item left" x="535.7" y="235">BatteryLevel</text><text class="small" x="580.8" y="258">requires</text><text class="item left" x="535.7" y="274">Board</text><path class="rule" d="M523.7 204h114.2"/><path class="rule" d="M523.7 243h114.2"/></a>
+<a class="box t2" href="#a-ARCH-board"><title>Board</title><rect class="outer" x="523.7" y="296" width="110" height="83" rx="3"/><text class="small" x="578.7" y="313">«block»</text><text x="578.7" y="330">Board</text><text class="small" x="578.7" y="355">provides</text><text class="item left" x="535.7" y="371">Board</text><path class="rule" d="M523.7 340h110"/></a>
+<a class="box t2" href="#a-ARCH-bumper"><title>Bumper</title><rect class="outer" x="523.7" y="393" width="110" height="122" rx="3"/><text class="small" x="578.7" y="410">«block»</text><text x="578.7" y="427">Bumper</text><text class="small" x="578.7" y="452">provides</text><text class="item left" x="535.7" y="468">Contact</text><text class="small" x="578.7" y="491">requires</text><text class="item left" x="535.7" y="507">Board</text><path class="rule" d="M523.7 437h110"/><path class="rule" d="M523.7 476h110"/></a>
+<a class="box t2" href="#a-ARCH-motor-driver"><title>Motor Driver</title><rect class="outer" x="523.7" y="529" width="132.1" height="122" rx="3"/><text class="small" x="589.7" y="546">«block»</text><text x="589.7" y="563">Motor Driver</text><text class="small" x="589.7" y="588">provides</text><text class="item left" x="535.7" y="604">MotorControl</text><text class="small" x="589.7" y="627">requires</text><text class="item left" x="535.7" y="643">Board</text><path class="rule" d="M523.7 573h132.1"/><path class="rule" d="M523.7 612h132.1"/></a>
+<a class="box t2" href="#a-ARCH-odometry"><title>Odometry</title><rect class="outer" x="523.7" y="665" width="110" height="122" rx="3"/><text class="small" x="578.7" y="682">«block»</text><text x="578.7" y="699">Odometry</text><text class="small" x="578.7" y="724">provides</text><text class="item left" x="535.7" y="740">Position</text><text class="small" x="578.7" y="763">requires</text><text class="item left" x="535.7" y="779">Board</text><path class="rule" d="M523.7 709h110"/><path class="rule" d="M523.7 748h110"/></a>
+<a class="box t2" href="#a-ARCH-range-sensor"><title>Range Sensor</title><rect class="outer" x="523.7" y="801" width="132.5" height="122" rx="3"/><text class="small" x="590" y="818">«block»</text><text x="590" y="835">Range Sensor</text><text class="small" x="590" y="860">provides</text><text class="item left" x="535.7" y="876">Distance</text><text class="small" x="590" y="899">requires</text><text class="item left" x="535.7" y="915">Board</text><path class="rule" d="M523.7 845h132.5"/><path class="rule" d="M523.7 884h132.5"/></a>
+<g class="line solid"><title>Drivers is made of Battery, Board, Bumper, Motor Driver, Odometry, Range Sensor</title><path class="area" d="M501.7 132L501.7 180L523.7 180M501.7 132L501.7 316L523.7 316M501.7 132L501.7 413L523.7 413M501.7 132L501.7 549L523.7 549M501.7 132L501.7 685L523.7 685M501.7 132L501.7 821L523.7 821"/><path d="M501.7 132L501.7 180L523.7 180M501.7 132L501.7 316L523.7 316M501.7 132L501.7 413L523.7 413M501.7 132L501.7 549L523.7 549M501.7 132L501.7 685L523.7 685M501.7 132L501.7 821L523.7 821"/><path class="diamond" d="M501.7 132l5 8l-5 8l-5 -8z"/></g>
+<a class="box t2" href="#a-ARCH-safety"><title>Safety</title><rect class="outer" x="692.2" y="88" width="110" height="44" rx="3"/><text class="small" x="747.2" y="105">«block»</text><text x="747.2" y="122">Safety</text></a>
+<a class="box t2" href="#a-ARCH-drive-gate"><title>Drive Gate</title><rect class="outer" x="727.2" y="160" width="116.9" height="138" rx="3"/><text class="small" x="785.7" y="177">«block»</text><text x="785.7" y="194">Drive Gate</text><text class="small" x="785.7" y="219">provides</text><text class="item left" x="739.2" y="235">DriveRequest</text><text class="small" x="785.7" y="258">requires</text><text class="item left" x="739.2" y="274">MotorControl</text><text class="item left" x="739.2" y="290">SafeState</text><path class="rule" d="M727.2 204h116.9"/><path class="rule" d="M727.2 243h116.9"/></a>
+<a class="box t2" href="#a-ARCH-health-monitor"><title>Health Monitor</title><rect class="outer" x="727.2" y="312" width="145.3" height="138" rx="3"/><text class="small" x="799.8" y="329">«block»</text><text x="799.8" y="346">Health Monitor</text><text class="small" x="799.8" y="371">provides</text><text class="item left" x="739.2" y="387">Heartbeat</text><text class="small" x="799.8" y="410">requires</text><text class="item left" x="739.2" y="426">SafeState</text><text class="item left" x="739.2" y="442">BatteryLevel</text><path class="rule" d="M727.2 356h145.3"/><path class="rule" d="M727.2 395h145.3"/></a>
+<a class="box t2" href="#a-ARCH-obstacle-monitor"><title>Obstacle Monitor</title><rect class="outer" x="727.2" y="464" width="162.1" height="170" rx="3"/><text class="small" x="808.2" y="481">«block»</text><text x="808.2" y="498">Obstacle Monitor</text><text class="small" x="808.2" y="523">provides</text><text class="item left" x="739.2" y="539">ObstacleWatch</text><text class="small" x="808.2" y="562">requires</text><text class="item left" x="739.2" y="578">DriveRequest</text><text class="item left" x="739.2" y="594">SafeState</text><text class="item left" x="739.2" y="610">Distance</text><text class="item left" x="739.2" y="626">Contact</text><path class="rule" d="M727.2 508h162.1"/><path class="rule" d="M727.2 547h162.1"/></a>
+<a class="box t2" href="#a-ARCH-safe-state"><title>Safe State</title><rect class="outer" x="727.2" y="648" width="115.7" height="83" rx="3"/><text class="small" x="785.1" y="665">«block»</text><text x="785.1" y="682">Safe State</text><text class="small" x="785.1" y="707">provides</text><text class="item left" x="739.2" y="723">SafeState</text><path class="rule" d="M727.2 692h115.7"/></a>
+<g class="line solid"><title>Safety is made of Drive Gate, Health Monitor, Obstacle Monitor, Safe State</title><path class="area" d="M705.2 132L705.2 180L727.2 180M705.2 132L705.2 332L727.2 332M705.2 132L705.2 484L727.2 484M705.2 132L705.2 668L727.2 668"/><path d="M705.2 132L705.2 180L727.2 180M705.2 132L705.2 332L727.2 332M705.2 132L705.2 484L727.2 484M705.2 132L705.2 668L727.2 668"/><path class="diamond" d="M705.2 132l5 8l-5 8l-5 -8z"/></g>
+<g class="line solid"><title>System is made of Application, Communication, Drivers, Safety</title><path class="area" d="M448.6 52L448.6 74L8 74L8 108L30 108M448.6 52L448.6 74L223.3 74L223.3 108L245.3 108M448.6 52L448.6 74L466.7 74L466.7 108L488.7 108M448.6 52L448.6 74L670.2 74L670.2 108L692.2 108"/><path d="M448.6 52L448.6 74L8 74L8 108L30 108M448.6 52L448.6 74L223.3 74L223.3 108L245.3 108M448.6 52L448.6 74L466.7 74L466.7 108L488.7 108M448.6 52L448.6 74L670.2 74L670.2 108L692.2 108"/><path class="diamond" d="M448.6 52l5 8l-5 8l-5 -8z"/></g>
+<g class="box t2"><title>System</title><rect class="outer" x="393.6" y="8" width="110" height="44" rx="3"/><text class="small" x="448.6" y="25">«block»</text><text x="448.6" y="42">System</text></g>
+</svg></div>
+<aside class="panel" aria-label="Details of the SysML block definition diagram" hidden><div role="status"></div><div></div></aside>
+<ul class="legend">
+<li><svg aria-hidden="true" width="44" height="12"><g class="line solid"><path class="area"/><path d="M0 6H42"/><path class="diamond" d="M0 6l8 -5l8 5l-8 5z"/></g></svg> is made of</li>
+</ul>
+</div>
+</div>
+<div class="view" id="view-requirements">
+<h3>SysML requirement diagram</h3>
+<p class="muted">Which blocks satisfy each requirement, and which tests verify it. A block or test can be there several times.</p>
+<div class="board pan uml">
+<div class="tools" hidden>
+<button type="button" data-fit>Fit to page</button>
+<button type="button" data-full hidden>Full screen</button>
+<button type="button" data-zoom="-1" aria-label="Zoom out">−</button>
+<button type="button" data-zoom="1" aria-label="Zoom in">+</button>
+</div>
+<div class="canvas"><svg role="group" aria-label="SysML requirement diagram" width="1092" height="2964" viewBox="0 0 1092 2964">
+<g class="line"><title>Mission satisfies SR-01</title><path class="area" d="M180.4 91H276.4"/><path d="M180.4 91H276.4"/><path class="head" d="M267.4 86.5L276.4 91L267.4 95.5"/><text x="228.4" y="86">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-mission"><title>Mission satisfies SR-01</title><rect class="outer" x="8" y="69" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="86">«block»</text><text x="94.2" y="103">Mission</text></a>
+<g class="line"><title>Motor Driver satisfies SR-01</title><path class="area" d="M180.4 149H276.4"/><path d="M180.4 149H276.4"/><path class="head" d="M267.4 144.5L276.4 149L267.4 153.5"/><text x="228.4" y="144">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-motor-driver"><title>Motor Driver satisfies SR-01</title><rect class="outer" x="8" y="127" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="144">«block»</text><text x="94.2" y="161">Motor Driver</text></a>
+<g class="line"><title>Navigation satisfies SR-01</title><path class="area" d="M180.4 207H276.4"/><path d="M180.4 207H276.4"/><path class="head" d="M267.4 202.5L276.4 207L267.4 211.5"/><text x="228.4" y="202">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-navigation"><title>Navigation satisfies SR-01</title><rect class="outer" x="8" y="185" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="202">«block»</text><text x="94.2" y="219">Navigation</text></a>
+<g class="line"><title>test_finishes_a_job_on_a_low_battery verifies SR-01</title><path class="area" d="M712.4 38H616.4"/><path d="M712.4 38H616.4"/><path class="head" d="M625.4 33.5L616.4 38L625.4 42.5"/><text x="664.4" y="33">«verify»</text></g>
+<g class="box t3"><title>test_finishes_a_job_on_a_low_battery verifies SR-01</title><rect class="outer" x="712.4" y="8" width="371.2" height="60" rx="3"/><text class="small" x="898" y="25">«testCase»</text><text class="name" x="898" y="42">test_finishes_a_job_on_a_low_battery</text><text class="small passed" x="898" y="58">✓ passed</text></g>
+<g class="line"><title>test_delivers_to_every_station verifies SR-01</title><path class="area" d="M712.4 112H616.4"/><path d="M712.4 112H616.4"/><path class="head" d="M625.4 107.5L616.4 112L625.4 116.5"/><text x="664.4" y="107">«verify»</text></g>
+<g class="box t3"><title>test_delivers_to_every_station verifies SR-01</title><rect class="outer" x="712.4" y="82" width="371.2" height="60" rx="3"/><text class="small" x="898" y="99">«testCase»</text><text class="name" x="898" y="116">test_delivers_to_every_station</text><text class="small passed" x="898" y="132">✓ passed</text></g>
+<g class="line"><title>test_refuses_an_unknown_station verifies SR-01</title><path class="area" d="M712.4 186H616.4"/><path d="M712.4 186H616.4"/><path class="head" d="M625.4 181.5L616.4 186L625.4 190.5"/><text x="664.4" y="181">«verify»</text></g>
+<g class="box t3"><title>test_refuses_an_unknown_station verifies SR-01</title><rect class="outer" x="712.4" y="156" width="371.2" height="60" rx="3"/><text class="small" x="898" y="173">«testCase»</text><text class="name" x="898" y="190">test_refuses_an_unknown_station</text><text class="small passed" x="898" y="206">✓ passed</text></g>
+<g class="line"><title>test_goes_on_when_the_way_is_free verifies SR-01</title><path class="area" d="M712.4 260H616.4"/><path d="M712.4 260H616.4"/><path class="head" d="M625.4 255.5L616.4 260L625.4 264.5"/><text x="664.4" y="255">«verify»</text></g>
+<g class="box t3"><title>test_goes_on_when_the_way_is_free verifies SR-01</title><rect class="outer" x="712.4" y="230" width="371.2" height="60" rx="3"/><text class="small" x="898" y="247">«testCase»</text><text class="name" x="898" y="264">test_goes_on_when_the_way_is_free</text><text class="small passed" x="898" y="280">✓ passed</text></g>
+<a class="box t1" href="#r-SR-01"><title>SR-01 deliver to a station</title><rect class="outer" x="276.4" y="8" width="340" height="282" rx="3"/><text class="small" x="446.4" y="25">«requirement»</text><text x="446.4" y="43">deliver to a station</text><text class="item left" x="288.4" y="66">id = &quot;SR-01&quot;</text><text class="item left" x="288.4" y="82">text = &quot;The robot shall drive to the station</text><text class="item left" x="288.4" y="98">named in a command and stop within 50 mm of</text><text class="item left" x="288.4" y="114">it.&quot;</text></a>
+<g class="line"><title>Drive Gate satisfies SR-02</title><path class="area" d="M180.4 369H276.4"/><path d="M180.4 369H276.4"/><path class="head" d="M267.4 364.5L276.4 369L267.4 373.5"/><text x="228.4" y="364">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-drive-gate"><title>Drive Gate satisfies SR-02</title><rect class="outer" x="8" y="347" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="364">«block»</text><text x="94.2" y="381">Drive Gate</text></a>
+<g class="line"><title>test_never_drives_too_fast verifies SR-02</title><path class="area" d="M712.4 369H616.4"/><path d="M712.4 369H616.4"/><path class="head" d="M625.4 364.5L616.4 369L625.4 373.5"/><text x="664.4" y="364">«verify»</text></g>
+<g class="box t3"><title>test_never_drives_too_fast verifies SR-02</title><rect class="outer" x="712.4" y="339" width="371.2" height="60" rx="3"/><text class="small" x="898" y="356">«testCase»</text><text class="name" x="898" y="373">test_never_drives_too_fast</text><text class="small passed" x="898" y="389">✓ passed</text></g>
+<a class="box t1" href="#r-SR-02"><title>SR-02 limit the speed</title><rect class="outer" x="276.4" y="318" width="340" height="102" rx="3"/><text class="small" x="446.4" y="335">«requirement»</text><text x="446.4" y="353">limit the speed</text><text class="item left" x="288.4" y="376">id = &quot;SR-02&quot;</text><text class="item left" x="288.4" y="392">text = &quot;The robot shall never drive faster than</text><text class="item left" x="288.4" y="408">1200 mm/s.&quot;</text></a>
+<g class="line"><title>Drive Gate satisfies SR-03</title><path class="area" d="M180.4 507H276.4"/><path d="M180.4 507H276.4"/><path class="head" d="M267.4 502.5L276.4 507L267.4 511.5"/><text x="228.4" y="502">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-drive-gate"><title>Drive Gate satisfies SR-03</title><rect class="outer" x="8" y="485" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="502">«block»</text><text x="94.2" y="519">Drive Gate</text></a>
+<g class="line"><title>test_speeds_up_gently verifies SR-03</title><path class="area" d="M712.4 507H616.4"/><path d="M712.4 507H616.4"/><path class="head" d="M625.4 502.5L616.4 507L625.4 511.5"/><text x="664.4" y="502">«verify»</text></g>
+<g class="box t3"><title>test_speeds_up_gently verifies SR-03</title><rect class="outer" x="712.4" y="477" width="371.2" height="60" rx="3"/><text class="small" x="898" y="494">«testCase»</text><text class="name" x="898" y="511">test_speeds_up_gently</text><text class="small passed" x="898" y="527">✓ passed</text></g>
+<a class="box t1" href="#r-SR-03"><title>SR-03 accelerate gently</title><rect class="outer" x="276.4" y="448" width="340" height="118" rx="3"/><text class="small" x="446.4" y="465">«requirement»</text><text x="446.4" y="483">accelerate gently</text><text class="item left" x="288.4" y="506">id = &quot;SR-03&quot;</text><text class="item left" x="288.4" y="522">text = &quot;The robot shall not speed up by more</text><text class="item left" x="288.4" y="538">than 800 mm/s per second, so that the load</text><text class="item left" x="288.4" y="554">stays in place.&quot;</text></a>
+<g class="line"><title>Odometry satisfies SR-04</title><path class="area" d="M180.4 645H276.4"/><path d="M180.4 645H276.4"/><path class="head" d="M267.4 640.5L276.4 645L267.4 649.5"/><text x="228.4" y="640">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-odometry"><title>Odometry satisfies SR-04</title><rect class="outer" x="8" y="623" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="640">«block»</text><text x="94.2" y="657">Odometry</text></a>
+<g class="line"><title>test_measures_the_position verifies SR-04</title><path class="area" d="M712.4 645H616.4"/><path d="M712.4 645H616.4"/><path class="head" d="M625.4 640.5L616.4 645L625.4 649.5"/><text x="664.4" y="640">«verify»</text></g>
+<g class="box t3"><title>test_measures_the_position verifies SR-04</title><rect class="outer" x="712.4" y="615" width="371.2" height="60" rx="3"/><text class="small" x="898" y="632">«testCase»</text><text class="name" x="898" y="649">test_measures_the_position</text><text class="small passed" x="898" y="665">✓ passed</text></g>
+<a class="box t1" href="#r-SR-04"><title>SR-04 know the position</title><rect class="outer" x="276.4" y="594" width="340" height="102" rx="3"/><text class="small" x="446.4" y="611">«requirement»</text><text x="446.4" y="629">know the position</text><text class="item left" x="288.4" y="652">id = &quot;SR-04&quot;</text><text class="item left" x="288.4" y="668">text = &quot;The robot shall measure its position</text><text class="item left" x="288.4" y="684">with an error below 1 % of the distance driven.&quot;</text></a>
+<g class="line"><title>Drive Gate satisfies SR-05</title><path class="area" d="M180.4 746H276.4"/><path d="M180.4 746H276.4"/><path class="head" d="M267.4 741.5L276.4 746L267.4 750.5"/><text x="228.4" y="741">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-drive-gate"><title>Drive Gate satisfies SR-05</title><rect class="outer" x="8" y="724" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="741">«block»</text><text x="94.2" y="758">Drive Gate</text></a>
+<g class="line"><title>Obstacle Monitor satisfies SR-05</title><path class="area" d="M180.4 804H276.4"/><path d="M180.4 804H276.4"/><path class="head" d="M267.4 799.5L276.4 804L267.4 808.5"/><text x="228.4" y="799">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-obstacle-monitor"><title>Obstacle Monitor satisfies SR-05</title><rect class="outer" x="8" y="782" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="799">«block»</text><text x="94.2" y="816">Obstacle Monitor</text></a>
+<g class="line"><title>Range Sensor satisfies SR-05</title><path class="area" d="M180.4 862H276.4"/><path d="M180.4 862H276.4"/><path class="head" d="M267.4 857.5L276.4 862L267.4 866.5"/><text x="228.4" y="857">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-range-sensor"><title>Range Sensor satisfies SR-05</title><rect class="outer" x="8" y="840" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="857">«block»</text><text x="94.2" y="874">Range Sensor</text></a>
+<g class="line"><title>test_never_reaches_the_obstacle verifies SR-05</title><path class="area" d="M712.4 767H616.4"/><path d="M712.4 767H616.4"/><path class="head" d="M625.4 762.5L616.4 767L625.4 771.5"/><text x="664.4" y="762">«verify»</text></g>
+<g class="box t3"><title>test_never_reaches_the_obstacle verifies SR-05</title><rect class="outer" x="712.4" y="737" width="371.2" height="60" rx="3"/><text class="small" x="898" y="754">«testCase»</text><text class="name" x="898" y="771">test_never_reaches_the_obstacle</text><text class="small passed" x="898" y="787">✓ passed</text></g>
+<g class="line"><title>test_stops_in_time_for_an_obstacle verifies SR-05</title><path class="area" d="M712.4 841H616.4"/><path d="M712.4 841H616.4"/><path class="head" d="M625.4 836.5L616.4 841L625.4 845.5"/><text x="664.4" y="836">«verify»</text></g>
+<g class="box t3"><title>test_stops_in_time_for_an_obstacle verifies SR-05</title><rect class="outer" x="712.4" y="811" width="371.2" height="60" rx="3"/><text class="small" x="898" y="828">«testCase»</text><text class="name" x="898" y="845">test_stops_in_time_for_an_obstacle</text><text class="small passed" x="898" y="861">✓ passed</text></g>
+<a class="box t1" href="#r-SR-05"><title>SR-05 stop for obstacles</title><rect class="outer" x="276.4" y="724" width="340" height="160" rx="3"/><text class="small" x="446.4" y="741">«requirement»</text><text x="446.4" y="759">stop for obstacles</text><text class="item left" x="288.4" y="782">id = &quot;SR-05&quot;</text><text class="item left" x="288.4" y="798">text = &quot;The robot shall stop its motors within</text><text class="item left" x="288.4" y="814">200 ms of an obstacle coming closer than 500</text><text class="item left" x="288.4" y="830">mm.&quot;</text></a>
+<g class="line"><title>Drive Gate satisfies SR-06</title><path class="area" d="M180.4 934H276.4"/><path d="M180.4 934H276.4"/><path class="head" d="M267.4 929.5L276.4 934L267.4 938.5"/><text x="228.4" y="929">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-drive-gate"><title>Drive Gate satisfies SR-06</title><rect class="outer" x="8" y="912" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="929">«block»</text><text x="94.2" y="946">Drive Gate</text></a>
+<g class="line"><title>Obstacle Monitor satisfies SR-06</title><path class="area" d="M180.4 992H276.4"/><path d="M180.4 992H276.4"/><path class="head" d="M267.4 987.5L276.4 992L267.4 996.5"/><text x="228.4" y="987">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-obstacle-monitor"><title>Obstacle Monitor satisfies SR-06</title><rect class="outer" x="8" y="970" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="987">«block»</text><text x="94.2" y="1004">Obstacle Monitor</text></a>
+<g class="line"><title>test_is_slow_near_an_obstacle verifies SR-06</title><path class="area" d="M712.4 963H616.4"/><path d="M712.4 963H616.4"/><path class="head" d="M625.4 958.5L616.4 963L625.4 967.5"/><text x="664.4" y="958">«verify»</text></g>
+<g class="box t3"><title>test_is_slow_near_an_obstacle verifies SR-06</title><rect class="outer" x="712.4" y="933" width="371.2" height="60" rx="3"/><text class="small" x="898" y="950">«testCase»</text><text class="name" x="898" y="967">test_is_slow_near_an_obstacle</text><text class="small passed" x="898" y="983">✓ passed</text></g>
+<a class="box t1" href="#r-SR-06"><title>SR-06 slow down near obstacles</title><rect class="outer" x="276.4" y="912" width="340" height="102" rx="3"/><text class="small" x="446.4" y="929">«requirement»</text><text x="446.4" y="947">slow down near obstacles</text><text class="item left" x="288.4" y="970">id = &quot;SR-06&quot;</text><text class="item left" x="288.4" y="986">text = &quot;The robot shall drive at most 300 mm/s</text><text class="item left" x="288.4" y="1002">while an obstacle is closer than 1500 mm.&quot;</text></a>
+<g class="line"><title>Bumper satisfies SR-07</title><path class="area" d="M180.4 1064H276.4"/><path d="M180.4 1064H276.4"/><path class="head" d="M267.4 1059.5L276.4 1064L267.4 1068.5"/><text x="228.4" y="1059">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-bumper"><title>Bumper satisfies SR-07</title><rect class="outer" x="8" y="1042" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1059">«block»</text><text x="94.2" y="1076">Bumper</text></a>
+<g class="line"><title>Obstacle Monitor satisfies SR-07</title><path class="area" d="M180.4 1122H276.4"/><path d="M180.4 1122H276.4"/><path class="head" d="M267.4 1117.5L276.4 1122L267.4 1126.5"/><text x="228.4" y="1117">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-obstacle-monitor"><title>Obstacle Monitor satisfies SR-07</title><rect class="outer" x="8" y="1100" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1117">«block»</text><text x="94.2" y="1134">Obstacle Monitor</text></a>
+<g class="line"><title>test_contact_leads_to_the_safe_state verifies SR-07</title><path class="area" d="M712.4 1093H616.4"/><path d="M712.4 1093H616.4"/><path class="head" d="M625.4 1088.5L616.4 1093L625.4 1097.5"/><text x="664.4" y="1088">«verify»</text></g>
+<g class="box t3"><title>test_contact_leads_to_the_safe_state verifies SR-07</title><rect class="outer" x="712.4" y="1063" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1080">«testCase»</text><text class="name" x="898" y="1097">test_contact_leads_to_the_safe_state</text><text class="small passed" x="898" y="1113">✓ passed</text></g>
+<a class="box t1" href="#r-SR-07"><title>SR-07 safe state on contact</title><rect class="outer" x="276.4" y="1042" width="340" height="102" rx="3"/><text class="small" x="446.4" y="1059">«requirement»</text><text x="446.4" y="1077">safe state on contact</text><text class="item left" x="288.4" y="1100">id = &quot;SR-07&quot;</text><text class="item left" x="288.4" y="1116">text = &quot;The robot shall enter the safe state</text><text class="item left" x="288.4" y="1132">when its bumper is pressed.&quot;</text></a>
+<g class="line"><title>Obstacle Monitor satisfies SR-08</title><path class="area" d="M180.4 1231H276.4"/><path d="M180.4 1231H276.4"/><path class="head" d="M267.4 1226.5L276.4 1231L267.4 1235.5"/><text x="228.4" y="1226">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-obstacle-monitor"><title>Obstacle Monitor satisfies SR-08</title><rect class="outer" x="8" y="1209" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1226">«block»</text><text x="94.2" y="1243">Obstacle Monitor</text></a>
+<g class="line"><title>test_a_silent_sensor_leads_to_the_safe_state verifies SR-08</title><path class="area" d="M712.4 1231H616.4"/><path d="M712.4 1231H616.4"/><path class="head" d="M625.4 1226.5L616.4 1231L625.4 1235.5"/><text x="664.4" y="1226">«verify»</text></g>
+<g class="box t3"><title>test_a_silent_sensor_leads_to_the_safe_state verifies SR-08</title><rect class="outer" x="712.4" y="1201" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1218">«testCase»</text><text class="name" x="898" y="1235">test_a_silent_sensor_leads_to_the_safe_state</text><text class="small passed" x="898" y="1251">✓ passed</text></g>
+<a class="box t1" href="#r-SR-08"><title>SR-08 safe state on sensor loss</title><rect class="outer" x="276.4" y="1172" width="340" height="118" rx="3"/><text class="small" x="446.4" y="1189">«requirement»</text><text x="446.4" y="1207">safe state on sensor loss</text><text class="item left" x="288.4" y="1230">id = &quot;SR-08&quot;</text><text class="item left" x="288.4" y="1246">text = &quot;The robot shall enter the safe state</text><text class="item left" x="288.4" y="1262">when the range sensor has had no valid value for</text><text class="item left" x="288.4" y="1278">more than 100 ms.&quot;</text></a>
+<g class="line"><title>Drive Gate satisfies SR-09</title><path class="area" d="M180.4 1340H276.4"/><path d="M180.4 1340H276.4"/><path class="head" d="M267.4 1335.5L276.4 1340L267.4 1344.5"/><text x="228.4" y="1335">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-drive-gate"><title>Drive Gate satisfies SR-09</title><rect class="outer" x="8" y="1318" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1335">«block»</text><text x="94.2" y="1352">Drive Gate</text></a>
+<g class="line"><title>Safe State satisfies SR-09</title><path class="area" d="M180.4 1398H276.4"/><path d="M180.4 1398H276.4"/><path class="head" d="M267.4 1393.5L276.4 1398L267.4 1402.5"/><text x="228.4" y="1393">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-safe-state"><title>Safe State satisfies SR-09</title><rect class="outer" x="8" y="1376" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1393">«block»</text><text x="94.2" y="1410">Safe State</text></a>
+<g class="line"><title>test_does_not_drive_in_the_safe_state verifies SR-09</title><path class="area" d="M712.4 1369H616.4"/><path d="M712.4 1369H616.4"/><path class="head" d="M625.4 1364.5L616.4 1369L625.4 1373.5"/><text x="664.4" y="1364">«verify»</text></g>
+<g class="box t3"><title>test_does_not_drive_in_the_safe_state verifies SR-09</title><rect class="outer" x="712.4" y="1339" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1356">«testCase»</text><text class="name" x="898" y="1373">test_does_not_drive_in_the_safe_state</text><text class="small passed" x="898" y="1389">✓ passed</text></g>
+<a class="box t1" href="#r-SR-09"><title>SR-09 no driving in the safe state</title><rect class="outer" x="276.4" y="1318" width="340" height="102" rx="3"/><text class="small" x="446.4" y="1335">«requirement»</text><text x="446.4" y="1353">no driving in the safe state</text><text class="item left" x="288.4" y="1376">id = &quot;SR-09&quot;</text><text class="item left" x="288.4" y="1392">text = &quot;The robot shall keep its motors stopped</text><text class="item left" x="288.4" y="1408">as long as it is in the safe state.&quot;</text></a>
+<g class="line"><title>Safe State satisfies SR-10</title><path class="area" d="M180.4 1552H276.4"/><path d="M180.4 1552H276.4"/><path class="head" d="M267.4 1547.5L276.4 1552L267.4 1556.5"/><text x="228.4" y="1547">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-safe-state"><title>Safe State satisfies SR-10</title><rect class="outer" x="8" y="1530" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1547">«block»</text><text x="94.2" y="1564">Safe State</text></a>
+<g class="line"><title>test_a_reset_does_nothing_while_a_cause_is_present verifies SR-10</title><path class="area" d="M712.4 1478H616.4"/><path d="M712.4 1478H616.4"/><path class="head" d="M625.4 1473.5L616.4 1478L625.4 1482.5"/><text x="664.4" y="1473">«verify»</text></g>
+<g class="box t3"><title>test_a_reset_does_nothing_while_a_cause_is_present verifies SR-10</title><rect class="outer" x="712.4" y="1448" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1465">«testCase»</text><text class="name" x="898" y="1482">test_a_reset_does_nothing_while_a_cause_is_pre…</text><text class="small passed" x="898" y="1498">✓ passed</text></g>
+<g class="line"><title>test_a_reset_needs_the_cause_to_be_gone verifies SR-10</title><path class="area" d="M712.4 1552H616.4"/><path d="M712.4 1552H616.4"/><path class="head" d="M625.4 1547.5L616.4 1552L625.4 1556.5"/><text x="664.4" y="1547">«verify»</text></g>
+<g class="box t3"><title>test_a_reset_needs_the_cause_to_be_gone verifies SR-10</title><rect class="outer" x="712.4" y="1522" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1539">«testCase»</text><text class="name" x="898" y="1556">test_a_reset_needs_the_cause_to_be_gone</text><text class="small passed" x="898" y="1572">✓ passed</text></g>
+<g class="line"><title>test_waits_for_a_new_job_after_a_reset verifies SR-10</title><path class="area" d="M712.4 1626H616.4"/><path d="M712.4 1626H616.4"/><path class="head" d="M625.4 1621.5L616.4 1626L625.4 1630.5"/><text x="664.4" y="1621">«verify»</text></g>
+<g class="box t3"><title>test_waits_for_a_new_job_after_a_reset verifies SR-10</title><rect class="outer" x="712.4" y="1596" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1613">«testCase»</text><text class="name" x="898" y="1630">test_waits_for_a_new_job_after_a_reset</text><text class="small passed" x="898" y="1646">✓ passed</text></g>
+<a class="box t1" href="#r-SR-10"><title>SR-10 leave the safe state on purpose</title><rect class="outer" x="276.4" y="1448" width="340" height="208" rx="3"/><text class="small" x="446.4" y="1465">«requirement»</text><text x="446.4" y="1483">leave the safe state on purpose</text><text class="item left" x="288.4" y="1506">id = &quot;SR-10&quot;</text><text class="item left" x="288.4" y="1522">text = &quot;The robot shall leave the safe state only</text><text class="item left" x="288.4" y="1538">on a reset command, and only when the cause is</text><text class="item left" x="288.4" y="1554">gone.&quot;</text></a>
+<g class="line"><title>Health Monitor satisfies SR-11</title><path class="area" d="M180.4 1743H276.4"/><path d="M180.4 1743H276.4"/><path class="head" d="M267.4 1738.5L276.4 1743L267.4 1747.5"/><text x="228.4" y="1738">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-health-monitor"><title>Health Monitor satisfies SR-11</title><rect class="outer" x="8" y="1721" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1738">«block»</text><text x="94.2" y="1755">Health Monitor</text></a>
+<g class="line"><title>test_a_stalled_navigation_leads_to_the_safe_state verifies SR-11</title><path class="area" d="M712.4 1743H616.4"/><path d="M712.4 1743H616.4"/><path class="head" d="M625.4 1738.5L616.4 1743L625.4 1747.5"/><text x="664.4" y="1738">«verify»</text></g>
+<g class="box t3"><title>test_a_stalled_navigation_leads_to_the_safe_state verifies SR-11</title><rect class="outer" x="712.4" y="1713" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1730">«testCase»</text><text class="name" x="898" y="1747">test_a_stalled_navigation_leads_to_the_safe_state</text><text class="small passed" x="898" y="1763">✓ passed</text></g>
+<a class="box t1" href="#r-SR-11"><title>SR-11 notice a stalled navigation</title><rect class="outer" x="276.4" y="1684" width="340" height="118" rx="3"/><text class="small" x="446.4" y="1701">«requirement»</text><text x="446.4" y="1719">notice a stalled navigation</text><text class="item left" x="288.4" y="1742">id = &quot;SR-11&quot;</text><text class="item left" x="288.4" y="1758">text = &quot;The robot shall enter the safe state</text><text class="item left" x="288.4" y="1774">when the navigation has not run for more than</text><text class="item left" x="288.4" y="1790">100 ms.&quot;</text></a>
+<g class="line"><title>Battery satisfies SR-12</title><path class="area" d="M180.4 1852H276.4"/><path d="M180.4 1852H276.4"/><path class="head" d="M267.4 1847.5L276.4 1852L267.4 1856.5"/><text x="228.4" y="1847">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-battery"><title>Battery satisfies SR-12</title><rect class="outer" x="8" y="1830" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1847">«block»</text><text x="94.2" y="1864">Battery</text></a>
+<g class="line"><title>Mission satisfies SR-12</title><path class="area" d="M180.4 1910H276.4"/><path d="M180.4 1910H276.4"/><path class="head" d="M267.4 1905.5L276.4 1910L267.4 1914.5"/><text x="228.4" y="1905">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-mission"><title>Mission satisfies SR-12</title><rect class="outer" x="8" y="1888" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1905">«block»</text><text x="94.2" y="1922">Mission</text></a>
+<g class="line"><title>test_refuses_jobs_on_a_low_battery verifies SR-12</title><path class="area" d="M712.4 1881H616.4"/><path d="M712.4 1881H616.4"/><path class="head" d="M625.4 1876.5L616.4 1881L625.4 1885.5"/><text x="664.4" y="1876">«verify»</text></g>
+<g class="box t3"><title>test_refuses_jobs_on_a_low_battery verifies SR-12</title><rect class="outer" x="712.4" y="1851" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1868">«testCase»</text><text class="name" x="898" y="1885">test_refuses_jobs_on_a_low_battery</text><text class="small passed" x="898" y="1901">✓ passed</text></g>
+<a class="box t1" href="#r-SR-12"><title>SR-12 refuse jobs on a low battery</title><rect class="outer" x="276.4" y="1830" width="340" height="102" rx="3"/><text class="small" x="446.4" y="1847">«requirement»</text><text x="446.4" y="1865">refuse jobs on a low battery</text><text class="item left" x="288.4" y="1888">id = &quot;SR-12&quot;</text><text class="item left" x="288.4" y="1904">text = &quot;The robot shall refuse new jobs while its</text><text class="item left" x="288.4" y="1920">battery is below 20 %.&quot;</text></a>
+<g class="line"><title>Battery satisfies SR-13</title><path class="area" d="M180.4 1982H276.4"/><path d="M180.4 1982H276.4"/><path class="head" d="M267.4 1977.5L276.4 1982L267.4 1986.5"/><text x="228.4" y="1977">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-battery"><title>Battery satisfies SR-13</title><rect class="outer" x="8" y="1960" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="1977">«block»</text><text x="94.2" y="1994">Battery</text></a>
+<g class="line"><title>Health Monitor satisfies SR-13</title><path class="area" d="M180.4 2040H276.4"/><path d="M180.4 2040H276.4"/><path class="head" d="M267.4 2035.5L276.4 2040L267.4 2044.5"/><text x="228.4" y="2035">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-health-monitor"><title>Health Monitor satisfies SR-13</title><rect class="outer" x="8" y="2018" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="2035">«block»</text><text x="94.2" y="2052">Health Monitor</text></a>
+<g class="line"><title>test_an_empty_battery_leads_to_the_safe_state verifies SR-13</title><path class="area" d="M712.4 2011H616.4"/><path d="M712.4 2011H616.4"/><path class="head" d="M625.4 2006.5L616.4 2011L625.4 2015.5"/><text x="664.4" y="2006">«verify»</text></g>
+<g class="box t3"><title>test_an_empty_battery_leads_to_the_safe_state verifies SR-13</title><rect class="outer" x="712.4" y="1981" width="371.2" height="60" rx="3"/><text class="small" x="898" y="1998">«testCase»</text><text class="name" x="898" y="2015">test_an_empty_battery_leads_to_the_safe_state</text><text class="small passed" x="898" y="2031">✓ passed</text></g>
+<a class="box t1" href="#r-SR-13"><title>SR-13 safe state on an empty battery</title><rect class="outer" x="276.4" y="1960" width="340" height="102" rx="3"/><text class="small" x="446.4" y="1977">«requirement»</text><text x="446.4" y="1995">safe state on an empty battery</text><text class="item left" x="288.4" y="2018">id = &quot;SR-13&quot;</text><text class="item left" x="288.4" y="2034">text = &quot;The robot shall enter the safe state</text><text class="item left" x="288.4" y="2050">when its battery is below 5 %.&quot;</text></a>
+<g class="line"><title>Protocol satisfies SR-14</title><path class="area" d="M180.4 2128H276.4"/><path d="M180.4 2128H276.4"/><path class="head" d="M267.4 2123.5L276.4 2128L267.4 2132.5"/><text x="228.4" y="2123">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-protocol"><title>Protocol satisfies SR-14</title><rect class="outer" x="8" y="2106" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="2123">«block»</text><text x="94.2" y="2140">Protocol</text></a>
+<g class="line"><title>Remote Commands satisfies SR-14</title><path class="area" d="M180.4 2186H276.4"/><path d="M180.4 2186H276.4"/><path class="head" d="M267.4 2181.5L276.4 2186L267.4 2190.5"/><text x="228.4" y="2181">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-remote-commands"><title>Remote Commands satisfies SR-14</title><rect class="outer" x="8" y="2164" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="2181">«block»</text><text x="94.2" y="2198">Remote Commands</text></a>
+<g class="line"><title>test_ignores_every_damaged_message verifies SR-14</title><path class="area" d="M712.4 2120H616.4"/><path d="M712.4 2120H616.4"/><path class="head" d="M625.4 2115.5L616.4 2120L625.4 2124.5"/><text x="664.4" y="2115">«verify»</text></g>
+<g class="box t3"><title>test_ignores_every_damaged_message verifies SR-14</title><rect class="outer" x="712.4" y="2090" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2107">«testCase»</text><text class="name" x="898" y="2124">test_ignores_every_damaged_message</text><text class="small passed" x="898" y="2140">✓ passed</text></g>
+<g class="line"><title>test_understands_the_message_after_noise verifies SR-14</title><path class="area" d="M712.4 2194H616.4"/><path d="M712.4 2194H616.4"/><path class="head" d="M625.4 2189.5L616.4 2194L625.4 2198.5"/><text x="664.4" y="2189">«verify»</text></g>
+<g class="box t3"><title>test_understands_the_message_after_noise verifies SR-14</title><rect class="outer" x="712.4" y="2164" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2181">«testCase»</text><text class="name" x="898" y="2198">test_understands_the_message_after_noise</text><text class="small passed" x="898" y="2214">✓ passed</text></g>
+<a class="box t1" href="#r-SR-14"><title>SR-14 ignore damaged messages</title><rect class="outer" x="276.4" y="2090" width="340" height="134" rx="3"/><text class="small" x="446.4" y="2107">«requirement»</text><text x="446.4" y="2125">ignore damaged messages</text><text class="item left" x="288.4" y="2148">id = &quot;SR-14&quot;</text><text class="item left" x="288.4" y="2164">text = &quot;The robot shall ignore messages with a</text><text class="item left" x="288.4" y="2180">wrong checksum.&quot;</text></a>
+<g class="line"><title>Remote Commands satisfies SR-15</title><path class="area" d="M180.4 2393H276.4"/><path d="M180.4 2393H276.4"/><path class="head" d="M267.4 2388.5L276.4 2393L267.4 2397.5"/><text x="228.4" y="2388">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-remote-commands"><title>Remote Commands satisfies SR-15</title><rect class="outer" x="8" y="2371" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="2388">«block»</text><text x="94.2" y="2405">Remote Commands</text></a>
+<g class="line"><title>test_a_stop_ends_the_job_even_with_a_reset_right_after_it verifies SR-15</title><path class="area" d="M712.4 2282H616.4"/><path d="M712.4 2282H616.4"/><path class="head" d="M625.4 2277.5L616.4 2282L625.4 2286.5"/><text x="664.4" y="2277">«verify»</text></g>
+<g class="box t3"><title>test_a_stop_ends_the_job_even_with_a_reset_right_after_it verifies SR-15</title><rect class="outer" x="712.4" y="2252" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2269">«testCase»</text><text class="name" x="898" y="2286">test_a_stop_ends_the_job_even_with_a_reset_rig…</text><text class="small passed" x="898" y="2302">✓ passed</text></g>
+<g class="line"><title>test_obeys_the_stop_command verifies SR-15</title><path class="area" d="M712.4 2356H616.4"/><path d="M712.4 2356H616.4"/><path class="head" d="M625.4 2351.5L616.4 2356L625.4 2360.5"/><text x="664.4" y="2351">«verify»</text></g>
+<g class="box t3"><title>test_obeys_the_stop_command verifies SR-15</title><rect class="outer" x="712.4" y="2326" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2343">«testCase»</text><text class="name" x="898" y="2360">test_obeys_the_stop_command</text><text class="small passed" x="898" y="2376">✓ passed</text></g>
+<g class="line"><title>test_obeys_the_stop_command_after_a_message_was_cut_off verifies SR-15</title><path class="area" d="M712.4 2430H616.4"/><path d="M712.4 2430H616.4"/><path class="head" d="M625.4 2425.5L616.4 2430L625.4 2434.5"/><text x="664.4" y="2425">«verify»</text></g>
+<g class="box t3"><title>test_obeys_the_stop_command_after_a_message_was_cut_off verifies SR-15</title><rect class="outer" x="712.4" y="2400" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2417">«testCase»</text><text class="name" x="898" y="2434">test_obeys_the_stop_command_after_a_message…</text><text class="small passed" x="898" y="2450">✓ passed</text></g>
+<g class="line"><title>test_obeys_the_stop_command_after_any_stray_byte verifies SR-15</title><path class="area" d="M712.4 2504H616.4"/><path d="M712.4 2504H616.4"/><path class="head" d="M625.4 2499.5L616.4 2504L625.4 2508.5"/><text x="664.4" y="2499">«verify»</text></g>
+<g class="box t3"><title>test_obeys_the_stop_command_after_any_stray_byte verifies SR-15</title><rect class="outer" x="712.4" y="2474" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2491">«testCase»</text><text class="name" x="898" y="2508">test_obeys_the_stop_command_after_any_stray_…</text><text class="small passed" x="898" y="2524">✓ passed</text></g>
+<a class="box t1" href="#r-SR-15"><title>SR-15 obey the operator&#39;s stop</title><rect class="outer" x="276.4" y="2252" width="340" height="282" rx="3"/><text class="small" x="446.4" y="2269">«requirement»</text><text x="446.4" y="2287">obey the operator&#39;s stop</text><text class="item left" x="288.4" y="2310">id = &quot;SR-15&quot;</text><text class="item left" x="288.4" y="2326">text = &quot;The robot shall enter the safe state on</text><text class="item left" x="288.4" y="2342">a stop command.&quot;</text></a>
+<g class="line"><title>Remote Commands satisfies SR-16</title><path class="area" d="M180.4 2613H276.4"/><path d="M180.4 2613H276.4"/><path class="head" d="M267.4 2608.5L276.4 2613L267.4 2617.5"/><text x="228.4" y="2608">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-remote-commands"><title>Remote Commands satisfies SR-16</title><rect class="outer" x="8" y="2591" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="2608">«block»</text><text x="94.2" y="2625">Remote Commands</text></a>
+<g class="line"><title>test_ends_the_job_without_a_connection verifies SR-16</title><path class="area" d="M712.4 2613H616.4"/><path d="M712.4 2613H616.4"/><path class="head" d="M625.4 2608.5L616.4 2613L625.4 2617.5"/><text x="664.4" y="2608">«verify»</text></g>
+<g class="box t3"><title>test_ends_the_job_without_a_connection verifies SR-16</title><rect class="outer" x="712.4" y="2583" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2600">«testCase»</text><text class="name" x="898" y="2617">test_ends_the_job_without_a_connection</text><text class="small passed" x="898" y="2633">✓ passed</text></g>
+<a class="box t1" href="#r-SR-16"><title>SR-16 stop without a connection</title><rect class="outer" x="276.4" y="2562" width="340" height="102" rx="3"/><text class="small" x="446.4" y="2579">«requirement»</text><text x="446.4" y="2597">stop without a connection</text><text class="item left" x="288.4" y="2620">id = &quot;SR-16&quot;</text><text class="item left" x="288.4" y="2636">text = &quot;The robot shall end its job when it has</text><text class="item left" x="288.4" y="2652">received no valid message for more than 2 s.&quot;</text></a>
+<g class="line"><title>Telemetry satisfies SR-17</title><path class="area" d="M180.4 2743H276.4"/><path d="M180.4 2743H276.4"/><path class="head" d="M267.4 2738.5L276.4 2743L267.4 2747.5"/><text x="228.4" y="2738">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-telemetry"><title>Telemetry satisfies SR-17</title><rect class="outer" x="8" y="2721" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="2738">«block»</text><text x="94.2" y="2755">Telemetry</text></a>
+<g class="line"><title>test_reports_the_status verifies SR-17</title><path class="area" d="M712.4 2743H616.4"/><path d="M712.4 2743H616.4"/><path class="head" d="M625.4 2738.5L616.4 2743L625.4 2747.5"/><text x="664.4" y="2738">«verify»</text></g>
+<g class="box t3"><title>test_reports_the_status verifies SR-17</title><rect class="outer" x="712.4" y="2713" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2730">«testCase»</text><text class="name" x="898" y="2747">test_reports_the_status</text><text class="small passed" x="898" y="2763">✓ passed</text></g>
+<a class="box t1" href="#r-SR-17"><title>SR-17 report the status</title><rect class="outer" x="276.4" y="2692" width="340" height="102" rx="3"/><text class="small" x="446.4" y="2709">«requirement»</text><text x="446.4" y="2727">report the status</text><text class="item left" x="288.4" y="2750">id = &quot;SR-17&quot;</text><text class="item left" x="288.4" y="2766">text = &quot;The robot shall send its position,</text><text class="item left" x="288.4" y="2782">battery level and job state every 500 ms.&quot;</text></a>
+<g class="line"><title>Safe State satisfies SR-18</title><path class="area" d="M180.4 2860H276.4"/><path d="M180.4 2860H276.4"/><path class="head" d="M267.4 2855.5L276.4 2860L267.4 2864.5"/><text x="228.4" y="2855">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-safe-state"><title>Safe State satisfies SR-18</title><rect class="outer" x="8" y="2838" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="2855">«block»</text><text x="94.2" y="2872">Safe State</text></a>
+<g class="line"><title>Telemetry satisfies SR-18</title><path class="area" d="M180.4 2918H276.4"/><path d="M180.4 2918H276.4"/><path class="head" d="M267.4 2913.5L276.4 2918L267.4 2922.5"/><text x="228.4" y="2913">«satisfy»</text></g>
+<a class="box t2" href="#a-ARCH-telemetry"><title>Telemetry satisfies SR-18</title><rect class="outer" x="8" y="2896" width="172.4" height="44" rx="3"/><text class="small" x="94.2" y="2913">«block»</text><text x="94.2" y="2930">Telemetry</text></a>
+<g class="line"><title>test_reports_the_cause_of_a_stop verifies SR-18</title><path class="area" d="M712.4 2852H616.4"/><path d="M712.4 2852H616.4"/><path class="head" d="M625.4 2847.5L616.4 2852L625.4 2856.5"/><text x="664.4" y="2847">«verify»</text></g>
+<g class="box t3"><title>test_reports_the_cause_of_a_stop verifies SR-18</title><rect class="outer" x="712.4" y="2822" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2839">«testCase»</text><text class="name" x="898" y="2856">test_reports_the_cause_of_a_stop</text><text class="small passed" x="898" y="2872">✓ passed</text></g>
+<g class="line"><title>test_the_first_cause_stays verifies SR-18</title><path class="area" d="M712.4 2926H616.4"/><path d="M712.4 2926H616.4"/><path class="head" d="M625.4 2921.5L616.4 2926L625.4 2930.5"/><text x="664.4" y="2921">«verify»</text></g>
+<g class="box t3"><title>test_the_first_cause_stays verifies SR-18</title><rect class="outer" x="712.4" y="2896" width="371.2" height="60" rx="3"/><text class="small" x="898" y="2913">«testCase»</text><text class="name" x="898" y="2930">test_the_first_cause_stays</text><text class="small passed" x="898" y="2946">✓ passed</text></g>
+<a class="box t1" href="#r-SR-18"><title>SR-18 report the cause of a stop</title><rect class="outer" x="276.4" y="2822" width="340" height="134" rx="3"/><text class="small" x="446.4" y="2839">«requirement»</text><text x="446.4" y="2857">report the cause of a stop</text><text class="item left" x="288.4" y="2880">id = &quot;SR-18&quot;</text><text class="item left" x="288.4" y="2896">text = &quot;The robot shall name the cause of the</text><text class="item left" x="288.4" y="2912">safe state in its status.&quot;</text></a>
+</svg></div>
+<aside class="panel" aria-label="Details of the SysML requirement diagram" hidden><div role="status"></div><div></div></aside>
+<ul class="legend">
+<li><svg aria-hidden="true" width="44" height="12"><g class="line"><path class="area"/><path d="M0 6H42"/><path class="head" d="M33 1.5L42 6L33 10.5"/></g></svg> satisfies or verifies the requirement</li>
+</ul>
+</div>
 </div>
 </section>
 <section id="requirements" aria-labelledby="requirements-title">
@@ -1141,7 +1494,12 @@ function describe(id, heading, details, more) {
 
 // Whole entries of the page. One arrow can stand for several.
 function entries(ids, heading, details) {
-  const [[head, ...about], ...others] = ids.split(" ").map((id) => copies(entry(id).children));
+  const content = (id) => {
+    // The two columns of a requirement go below each other.
+    const row = entry(id).querySelector(".row");
+    return copies(row ? row.querySelectorAll(":scope > div > *, :scope > dl") : entry(id).children);
+  };
+  const [[head, ...about], ...others] = ids.split(" ").map(content);
   heading.replaceChildren(head);
   details.replaceChildren(...about, ...others.flat());
 }
@@ -1313,31 +1671,17 @@ if (diagram) {
   }
 }
 
-const whole = document.getElementById("whole");
-if (whole) {
-  const canvas = whole.querySelector(".canvas");
+// A picture that can be moved and zoomed. `press` gets the box or arrow that
+// was clicked, or nothing. Returns what makes the picture fit to the page.
+function pan(place, press) {
+  const canvas = place.querySelector(".canvas");
   const svg = canvas.querySelector("svg");
-  const [heading, details] = whole.querySelector(".panel").children;
+  const panel = place.querySelector(".panel");
   const { width, height } = svg.viewBox.baseVal;
-  const target = (node) => node.getAttribute("href").slice(1);
-  const ids = (node) => (node.dataset.connections || node.dataset.drift || "").split(" ").filter(Boolean);
-  const boxes = new Map([...svg.querySelectorAll("a.box")].map((node) => [target(node), node]));
-  const arrows = [...svg.querySelectorAll(".arrow")];
-  const unclear = [...svg.querySelectorAll(".unclear")];
-  const links = [...document.querySelectorAll("#connections .list > li, #drift .list > li")];
-  const ends = (link) => [link.dataset.from, ...link.dataset.to.split(" ")];
+  // A list of many rows would be too small as a whole. The architecture always
+  // fits to the page.
+  const isList = place.matches(".uml") && height > 2 * width;
   let scale = 1;
-
-  const parents = new Map();
-  for (const id of boxes.keys()) {
-    const link = entry(id).querySelector(".parent a");
-    if (link) parents.set(id, target(link));
-  }
-  const withParents = (id) => {
-    const all = [];
-    for (let next = id; next; next = parents.get(next)) all.push(next);
-    return all;
-  };
 
   // Keeps the place at `x` and `y`, which is the middle if not given.
   function zoom(to, x = canvas.clientWidth / 2, y = canvas.clientHeight / 2) {
@@ -1354,58 +1698,12 @@ if (whole) {
 
   // The place is as high as the picture needs, with room for the details.
   function fit() {
+    // Nothing has a size while another picture is shown.
+    if (!canvas.clientWidth) return;
     const wide = Math.min(1, (canvas.clientWidth - 18) / width);
     canvas.style.height = `${Math.max(height * wide + 18, 352)}px`;
-    zoom(Math.min(wide, (canvas.clientHeight - 18) / height));
-  }
-
-  // Lights up these connections and everything at their ends.
-  function light(shown, more) {
-    const near = new Set([...more, ...shown.flatMap(ends)].flatMap(withParents));
-    const lit = new Set(shown.map((link) => link.id));
-    const isLit = (node) => ids(node).some((id) => lit.has(id));
-    for (const [id, node] of boxes) node.classList.toggle("lit", near.has(id));
-    for (const node of [...arrows, ...unclear]) node.classList.toggle("lit", isLit(node));
-    svg.classList.add("focus");
-  }
-
-  function clear() {
-    svg.classList.remove("focus");
-    mark(svg);
-    heading.replaceChildren(make("h3", "Click a block or an arrow"));
-    details.replaceChildren(make("p", "A block shows its requirements, tests and code. An arrow shows the calls behind it."));
-  }
-
-  function showElement(id) {
-    const inside = [...boxes.keys()].filter((other) => withParents(other).includes(id));
-    const has = (other) => inside.includes(other);
-    // Those between its own parts are lit as well, but not listed.
-    const own = links.filter((link) => ends(link).some(has));
-    light(own, inside);
-    const line = (link) => {
-      const name = make("a", link.querySelector("h3").textContent.trim());
-      name.href = `#${link.id}`;
-      return make("li", name, " ", link.querySelector(".muted").cloneNode(true));
-    };
-    const outgoing = own.filter((link) => has(link.dataset.from) && !ends(link).every(has));
-    const incoming = own.filter((link) => !has(link.dataset.from));
-    describe(id, heading, details, [
-      ...list("Uses", outgoing.map(line)),
-      ...list("Used by", incoming.map(line)),
-    ]);
-  }
-
-  function select(node) {
-    mark(svg, node);
-    if (node.matches("a.box")) showElement(target(node));
-    else {
-      const all = ids(node);
-      light(all.map(entry), []);
-      entries(all.join(" "), heading, details);
-      if (all.length > 1) details.prepend(...heading.children);
-      if (all.length > 1) heading.replaceChildren(make("h3", node.querySelector("title").textContent));
-    }
-    details.parentNode.scrollTop = 0;
+    zoom(isList ? wide : Math.min(wide, (canvas.clientHeight - 18) / height));
+    if (isList) canvas.scrollTo(0, 0);
   }
 
   // Dragging moves the picture. The click at its end selects nothing.
@@ -1438,41 +1736,135 @@ if (whole) {
     const { left, top } = canvas.getBoundingClientRect();
     zoom(scale * Math.exp(-event.deltaY / 300), event.clientX - left, event.clientY - top);
   }, { passive: false });
+  const choose = (node) => {
+    mark(svg, node);
+    press(node);
+    panel.scrollTop = 0;
+  };
   canvas.addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
     event.stopPropagation();
-    if (hasMoved) return;
-    const node = event.target.closest(".box, .arrow");
-    if (node) select(node);
-    else clear();
+    if (!hasMoved) choose(event.target.closest(".box, .arrow"));
   });
   canvas.addEventListener("keydown", (event) => {
     // Keys also lead to clicks, but never move the picture.
     hasMoved = false;
-    if (event.key === "Escape") clear();
+    if (event.key === "Escape") choose(null);
     if (!isPress(event)) return;
     event.preventDefault();
-    select(event.target);
+    choose(event.target);
   });
 
-  whole.querySelector("[data-fit]").addEventListener("click", fit);
-  for (const button of whole.querySelectorAll("[data-zoom]")) {
+  place.querySelector("[data-fit]").addEventListener("click", fit);
+  for (const button of place.querySelectorAll("[data-zoom]")) {
     button.addEventListener("click", () => zoom(scale * 1.25 ** Number(button.dataset.zoom)));
   }
-  const full = whole.querySelector("[data-full]");
+  const full = place.querySelector("[data-full]");
   full.hidden = !document.fullscreenEnabled;
   full.addEventListener("click", () => {
     if (document.fullscreenElement) document.exitFullscreen();
-    else whole.requestFullscreen();
+    else place.requestFullscreen();
   });
   document.addEventListener("fullscreenchange", () => {
     full.textContent = document.fullscreenElement ? "Leave full screen" : "Full screen";
     fit();
   });
   // Links lead to places that full screen hides.
-  details.parentNode.addEventListener("click", (event) => {
+  panel.addEventListener("click", (event) => {
     if (document.fullscreenElement && event.target.closest('a[href^="#"]')) document.exitFullscreen();
+  });
+
+  // Classes start at a size that can be read, even if they are not all in view.
+  function begin() {
+    fit();
+    if (!place.closest(".classes") || scale >= 0.75) return;
+    canvas.style.height = `${Math.max(height * 0.75 + 18, 352)}px`;
+    zoom(0.75);
+    canvas.scrollTo((canvas.scrollWidth - canvas.clientWidth) / 2, 0);
+  }
+
+  place.classList.add("on");
+  place.querySelector(".tools").hidden = false;
+  panel.hidden = false;
+  prepare(svg);
+  choose(null);
+  begin();
+  return fit;
+}
+
+const target = (node) => node.getAttribute("href").slice(1);
+const ids = (node) => (node.dataset.connections || node.dataset.drift || "").split(" ").filter(Boolean);
+
+// What the sections below say about the connections of an element.
+const links = [...document.querySelectorAll("#connections .list > li, #drift .list > li")];
+const ends = (link) => [link.dataset.from, ...link.dataset.to.split(" ")];
+const parents = new Map();
+const elements = [...document.querySelectorAll("#architecture .list > li[id]")].map((item) => item.id);
+for (const id of elements) {
+  const link = entry(id).querySelector(".parent a");
+  if (link) parents.set(id, target(link));
+}
+const withParents = (id) => {
+  const all = [];
+  for (let next = id; next; next = parents.get(next)) all.push(next);
+  return all;
+};
+
+// The connections of an element and its parts, and the lists for its details.
+function neighbours(id) {
+  const inside = new Set(elements.filter((other) => withParents(other).includes(id)));
+  const has = (other) => inside.has(other);
+  const own = links.filter((link) => ends(link).some(has));
+  const line = (link) => {
+    const name = make("a", link.querySelector("h3").textContent.trim());
+    name.href = `#${link.id}`;
+    return make("li", name, " ", link.querySelector(".muted").cloneNode(true));
+  };
+  // Those between its own parts are not listed.
+  const outgoing = own.filter((link) => has(link.dataset.from) && !ends(link).every(has));
+  const incoming = own.filter((link) => !has(link.dataset.from));
+  const lists = [...list("Uses", outgoing.map(line)), ...list("Used by", incoming.map(line))];
+  return { inside, own, lists };
+}
+
+const whole = document.getElementById("whole");
+if (whole) {
+  const svg = whole.querySelector(".canvas svg");
+  const [heading, details] = whole.querySelector(".panel").children;
+  const boxes = new Map([...svg.querySelectorAll("a.box")].map((node) => [target(node), node]));
+  const arrows = [...svg.querySelectorAll(".arrow")];
+  const unclear = [...svg.querySelectorAll(".unclear")];
+  // Lights up these connections and everything at their ends.
+  function light(shown, more) {
+    const near = new Set([...more, ...shown.flatMap(ends)].flatMap(withParents));
+    const lit = new Set(shown.map((link) => link.id));
+    const isLit = (node) => ids(node).some((id) => lit.has(id));
+    for (const [id, node] of boxes) node.classList.toggle("lit", near.has(id));
+    for (const node of [...arrows, ...unclear]) node.classList.toggle("lit", isLit(node));
+    svg.classList.add("focus");
+  }
+
+  function clear() {
+    svg.classList.remove("focus");
+    heading.replaceChildren(make("h3", "Click a block or an arrow"));
+    details.replaceChildren(make("p", "A block shows its requirements, tests and code. An arrow shows the calls behind it."));
+  }
+
+  function showElement(id) {
+    const { inside, own, lists } = neighbours(id);
+    light(own, inside);
+    describe(id, heading, details, lists);
+  }
+
+  pan(whole, (node) => {
+    if (!node) return clear();
+    if (node.matches("a.box")) return showElement(target(node));
+    const all = ids(node);
+    light(all.map(entry), []);
+    entries(all.join(" "), heading, details);
+    if (all.length > 1) details.prepend(...heading.children);
+    if (all.length > 1) heading.replaceChildren(make("h3", node.querySelector("title").textContent));
   });
 
   // The search also marks the blocks with these words in their name or ID.
@@ -1485,14 +1877,90 @@ if (whole) {
   });
   // `reveal` empties the search.
   form.addEventListener("reset", () => boxes.forEach((node) => node.classList.remove("found")));
-
-  whole.classList.add("on");
-  whole.querySelector(".tools").hidden = false;
-  details.parentNode.hidden = false;
-  prepare(svg);
-  clear();
-  fit();
 }
+
+// A UML or SysML diagram. It must be in view, as it has no size before.
+const started = new Set();
+function start(place) {
+  if (started.has(place)) return;
+  started.add(place);
+  const [heading, details] = place.querySelector(".panel").children;
+  const svg = place.querySelector(".canvas svg");
+  const lines = [...svg.querySelectorAll("[data-ends]")];
+  const numbers = (line) => line.dataset.ends.split(" ");
+  // Between classes, there are no interfaces.
+  const provides = place.closest(".classes") ? [] : lines.filter((line) => line.matches(".line"));
+
+  // Lights up what a box or arrow is connected to. An interface always comes
+  // with the element that provides it, and that one with all of its users.
+  function light(node) {
+    svg.classList.toggle("focus", Boolean(node && (node.dataset.box || node.dataset.ends)));
+    if (!svg.matches(".focus")) return;
+    const own = node.dataset.box;
+    const start = new Set([own, ...provides.filter((line) => numbers(line)[1] === own).map((line) => numbers(line)[0])]);
+    const shown = own ? lines.filter((line) => numbers(line).some((end) => start.has(end))) : [node];
+    const near = new Set([...(own ? [own] : []), ...shown.flatMap(numbers)]);
+    for (const line of provides) {
+      const [face, element] = numbers(line);
+      if (near.has(face) && !shown.includes(line)) shown.push(line);
+      if (near.has(face)) near.add(element);
+    }
+    for (const line of lines) line.classList.toggle("lit", shown.includes(line));
+    for (const box of svg.querySelectorAll("[data-box]")) box.classList.toggle("lit", near.has(box.dataset.box));
+  }
+
+  const hint = svg.querySelector(".arrow") ? "Click a box or an arrow" : "Click a box";
+  pan(place, (node) => {
+    light(node);
+    if (!node) {
+      heading.replaceChildren(make("h3", hint));
+      details.replaceChildren();
+    } else if (node.matches(".arrow")) {
+      entries(ids(node).join(" "), heading, details);
+    } else if (!node.matches("a")) {
+      heading.replaceChildren(make("h3", node.querySelector("title").textContent));
+      details.replaceChildren();
+    } else if (/^[rk]-/.test(target(node))) {
+      entries(target(node), heading, details);
+    } else describe(target(node), heading, details, neighbours(target(node)).lists);
+  });
+}
+
+// The classes of one element at a time.
+const choice = document.querySelector(".choice");
+const showClasses = () => {
+  for (const part of document.querySelectorAll(".classes")) {
+    part.hidden = part.id !== choice.querySelector("select").value;
+    const board = part.querySelector(".uml");
+    if (!board || part.hidden) continue;
+    // A click shows what is in a class, so only those not drawn are listed.
+    for (const item of part.querySelectorAll(".contents > li")) {
+      item.hidden = Boolean(board.querySelector(`a[href="#${item.id}"]`));
+    }
+    start(board);
+  }
+};
+if (choice) {
+  choice.hidden = false;
+  choice.addEventListener("change", showClasses);
+}
+
+// The switch between all pictures.
+const choices = document.querySelector(".switch");
+if (choices) {
+  const buttons = [...choices.children];
+  const show = (button) => {
+    for (const other of buttons) {
+      other.setAttribute("aria-pressed", String(other === button));
+      entry(other.dataset.view).hidden = other !== button;
+    }
+    if (button.dataset.view === "view-classes" && choice) showClasses();
+    else entry(button.dataset.view).querySelectorAll(".uml").forEach(start);
+  };
+  for (const button of buttons) button.addEventListener("click", () => show(button));
+  choices.hidden = false;
+  show(buttons[0]);
+} else document.querySelectorAll(".uml").forEach(start);
 </script>
 </body>
 </html>

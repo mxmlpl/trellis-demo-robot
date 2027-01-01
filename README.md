@@ -135,7 +135,7 @@ With these links, Trellis answers three questions after every change:
 
 Trellis is a command-line program that keeps requirements, architecture, code and tests of embedded software together. The same files always give the same answer: it follows fixed rules, uses no AI to decide, and needs no network.
 
-**Trellis is not public yet.** You can run the robot and both changes yourself, but not the Trellis check. GitHub runs it on `main` and on both pull requests, and the results there are open to everybody. The [page that Trellis wrote for this project](docs/index.html) is included, too: open `docs/index.html` in a browser after cloning, and click the blocks to see their requirements, tests and code.
+**Trellis is not public yet.** You can run the robot and both changes yourself, but not the Trellis check. GitHub runs it on `main` and on both pull requests, and the results there are open to everybody. The [page that Trellis wrote for this project](docs/index.html) is included, too: open `docs/index.html` in a browser after cloning, and click the blocks to see their requirements, tests and code. The buttons above the picture show the same robot in UML and SysML.
 
 ## Good to know
 

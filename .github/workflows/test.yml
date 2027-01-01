@@ -50,8 +50,8 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.TRELLIS_TOKEN }}
           REPOSITORY: mxmlpl/trellis---system-as-code
-          FILE: trellis-0.5.0-linux-x64.tar.gz
-          SHA256: 1e9fcd774062a52f9e763506d0c27ca5f4554a252b7e3d6ff3941e8b3c6ef2f1
+          FILE: trellis-0.7.0-linux-x64.tar.gz
+          SHA256: ee2f546c24d86b908c4eb7f17aea8136c996614302f9d111cde7dfd4d790cecc
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::Trellis has not checked this change, because the key for the download is missing."
@@ -59,7 +59,7 @@ jobs:
           fi
           mkdir "$RUNNER_TEMP/trellis"
           cd "$RUNNER_TEMP/trellis"
-          if ! gh release download v0.5.0 --repo "$REPOSITORY" --pattern "$FILE"; then
+          if ! gh release download v0.7.0 --repo "$REPOSITORY" --pattern "$FILE"; then
             if gh api "repos/$REPOSITORY" --silent; then
               echo "::error::The key can see the repository of Trellis, but not its releases. It needs the permission to read contents."
             else
