@@ -2,6 +2,7 @@
 
 #include "../application/mission.h"
 #include "../drivers/board.h"
+#include "../drivers/motor_driver.h"
 #include "../safety/safe_state.h"
 #include "protocol.h"
 
@@ -9,11 +10,13 @@ enum { LONGEST_SILENCE_MS = 2000 };
 
 static Parser parser;
 static uint32_t last_message_ms;
+static int32_t jog_mm_s;
 
 void remote_commands_start(void)
 {
     parser = (Parser){0};
     last_message_ms = 0;
+    jog_mm_s = 0;
 }
 
 static void carry_out(const Message *message)
@@ -31,9 +34,19 @@ static void carry_out(const Message *message)
     case MESSAGE_RESET:
         safe_state_reset();
         break;
+    case MESSAGE_JOG:
+        jog_mm_s = message->values[0];
+        break;
     case MESSAGE_PING:
     case MESSAGE_STATUS:
         break;
+    }
+}
+
+void remote_commands_drive(void)
+{
+    if (jog_mm_s != 0) {
+        motor_driver_set_speed(jog_mm_s);
     }
 }
 

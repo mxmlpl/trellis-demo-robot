@@ -32,6 +32,7 @@
     X(radio, test_a_message_survives_packing) \
     X(radio, test_ignores_every_damaged_message) \
     X(radio, test_understands_the_message_after_noise) \
+    X(radio, test_the_operator_can_drive_by_hand) \
     X(radio, test_obeys_the_stop_command) \
     X(radio, test_obeys_the_stop_command_after_any_stray_byte) \
     X(radio, test_obeys_the_stop_command_after_a_message_was_cut_off) \
