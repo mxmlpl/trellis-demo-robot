@@ -37,6 +37,7 @@ static void run(bool with_navigation)
     obstacle_monitor_run(now_ms);
     health_monitor_run(now_ms);
     drive_gate_run();
+    remote_commands_drive();
     telemetry_run(now_ms);
 }
 

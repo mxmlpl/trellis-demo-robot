@@ -47,6 +47,7 @@ static int values_of(uint8_t type)
     case MESSAGE_GO:
     case MESSAGE_STOP:
     case MESSAGE_RESET:
+    case MESSAGE_JOG:
         return 1;
     case MESSAGE_STATUS:
         return STATUS_VALUES;

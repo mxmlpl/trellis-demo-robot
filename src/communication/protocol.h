@@ -11,6 +11,7 @@ typedef enum {
     MESSAGE_STOP,    // To the robot: enter the safe state
     MESSAGE_RESET,   // To the robot: leave the safe state
     MESSAGE_STATUS,  // From the robot
+    MESSAGE_JOG,     // To the robot, with a speed: drive by hand
 } MessageType;
 
 // The values of a status message

@@ -55,6 +55,17 @@ void test_understands_the_message_after_noise(void)
     CHECK(mission_state() == MISSION_DRIVING);
 }
 
+void test_the_operator_can_drive_by_hand(void)
+{
+    world_start();
+    world_send(MESSAGE_JOG, 500);
+    world_run_connected(1000);
+    CHECK(world_speed() == 500);
+    world_send(MESSAGE_JOG, 0);
+    world_run_connected(100);
+    CHECK(world_speed() == 0);
+}
+
 // trellis: verifies SR-15
 void test_obeys_the_stop_command(void)
 {
