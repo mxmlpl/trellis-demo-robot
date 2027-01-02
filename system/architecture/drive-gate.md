@@ -2,7 +2,7 @@
 id: ARCH-drive-gate
 level: component
 part_of: ARCH-safety
-satisfies: [SR-02, SR-03, SR-05, SR-06, SR-09]
+satisfies: [SR-02, SR-03, SR-05, SR-06, SR-09, SR-19]
 implemented_by: [src/safety/drive_gate.*]
 interfaces:
   provides: [DriveRequest]
